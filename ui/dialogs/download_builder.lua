@@ -86,7 +86,10 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 							browser, filename, filetype, acquisition.href)
 						DownloadManager.checkDownloadFile(browser, local_path, acquisition.href,
 							browser.root_catalog_username, browser.root_catalog_password,
-							browser.file_downloaded_callback, { description = CatalogUtils.getDescription(item) })
+							browser.file_downloaded_callback, {
+								description = CatalogUtils.getDescription(item),
+								metadata = CatalogUtils.getBookMetadata(item),
+							})
 					end,
 					hold_callback = function()
 						UIManager:close(browser.download_dialog)
@@ -96,6 +99,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 							file     = local_path,
 							url      = acquisition.href,
 							info     = CatalogUtils.getDescription(item),
+							metadata = CatalogUtils.getBookMetadata(item),
 							catalog  = browser.root_catalog_title,
 							username = browser.root_catalog_username,
 							password = browser.root_catalog_password,
@@ -279,7 +283,12 @@ function DownloadDialogBuilder.buildDownloadListItemDialog(download_list_browser
 					end
 					NetworkMgr:runWhenConnected(function()
 						DownloadManager.checkDownloadFile(download_list_browser._manager, dl_item.file, dl_item.url,
-							dl_item.username, dl_item.password, file_downloaded_callback, { description = dl_item.info })
+							dl_item.username, dl_item.password, file_downloaded_callback, {
+								description = dl_item.info,
+								metadata = dl_item.metadata,
+								-- The catalog it was queued from, which need not be the one open now
+								basic_auth_origin = dl_item.basic_auth_origin or false,
+							})
 					end)
 				end,
 			},

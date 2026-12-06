@@ -238,6 +238,7 @@ function SyncManager.fillPendingSyncs(browser, server)
 								password = browser.root_catalog_password,
 								catalog = server.url,
 								info = CatalogUtils.getDescription(item),
+								metadata = CatalogUtils.getBookMetadata(item),
 							})
 							dl_count = dl_count + 1
 						end

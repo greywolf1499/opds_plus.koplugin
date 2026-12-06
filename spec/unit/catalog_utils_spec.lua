@@ -578,6 +578,31 @@ describe("CatalogUtils", function()
 		end)
 	end)
 
+	describe("getBookMetadata", function()
+		it("keeps the series, its index and the language of a book", function()
+			local metadata = CatalogUtils.getBookMetadata({
+				series = "Dune Chronicles", series_index = "3.5", language = "en",
+			})
+
+			assert.same({ series = "Dune Chronicles", series_index = "3.5", language = "en" }, metadata)
+		end)
+
+		it("trims them and leaves out what is blank or not text", function()
+			assert.same({ series = "Dune" }, CatalogUtils.getBookMetadata({
+				series = "  Dune ", series_index = "  ", language = 42,
+			}))
+			assert.is_nil(CatalogUtils.getBookMetadata({ series = "", language = " \n" }))
+		end)
+
+		it("has no index without a series", function()
+			assert.same({ language = "fr" }, CatalogUtils.getBookMetadata({ series_index = "2", language = "fr" }))
+		end)
+
+		it("is nil for a book without any, leaving the description to getDescription", function()
+			assert.is_nil(CatalogUtils.getBookMetadata({ content = "A desert planet." }))
+		end)
+	end)
+
 	describe("getDescription", function()
 		it("returns an empty string when the entry has no text content", function()
 			assert.equals("", CatalogUtils.getDescription({}))
