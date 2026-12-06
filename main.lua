@@ -2,6 +2,7 @@ local BD = require("ui/bidi")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local Dispatcher = require("dispatcher")
+local FeedCache = require("services.feed_cache")
 local ImageLoader = require("services.image_loader")
 local LocalLibrary = require("services.local_library_index")
 local NetworkMgr = require("ui/network/manager")
@@ -316,6 +317,14 @@ function OPDS:clearCoverCache()
     SettingsDialogs.clearCoverCache()
 end
 
+function OPDS:showFeedCacheSizeDialog(on_change)
+    SettingsDialogs.showFeedCacheSizeDialog(self, on_change)
+end
+
+function OPDS:clearFeedCache(quiet)
+    SettingsDialogs.clearFeedCache(quiet)
+end
+
 function OPDS:onShowOPDSPlusCatalog()
     if UpdateDialog.restartGate() then
         return
@@ -372,6 +381,8 @@ function OPDS:deletePluginSettings()
     UpdateDialog.cancelCheck()
     self.settings_manager:delete()
     LocalLibrary.delete()
+    -- Before the covers: both live under cache/opds_plus, which is removed once it is empty.
+    FeedCache.purge()
     ImageLoader.purgeCache()
     self.updated = nil
 end

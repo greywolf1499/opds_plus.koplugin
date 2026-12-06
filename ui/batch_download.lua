@@ -167,7 +167,8 @@ function BatchDownload.title(browser)
 end
 
 local function refresh(browser)
-	local title = browser.selection and BatchDownload.title(browser) or browser.catalog_title
+	local title = browser.selection and BatchDownload.title(browser)
+		or (browser.shownTitle and browser:shownTitle(browser.catalog_title)) or browser.catalog_title
 	if browser.title_bar and title then
 		browser.title_bar:setTitle(title, true)
 	end

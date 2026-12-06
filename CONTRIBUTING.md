@@ -266,6 +266,7 @@ opds_plus.koplugin/
 - **core/mappers/**: Turn a parsed Atom or OPDS 2.0 feed into the same menu items; `spec/integration/mapper_contract_spec.lua` holds both to one model
 - **core/navigation_handler.lua**: Builds the menu from a feed's items, links, facets and search
 - **core/feed_fetcher.lua**: Fetches feeds and OpenSearch descriptions, and keeps a cache of pages
+- **services/feed_cache.lua**, **services/background_task.lua** and **ui/feed_copies.lua**: Offline copies of catalog pages on disk, the forked process that checks a page shown from its copy with the server, and how the browser picks between the copy and the server
 - **core/download_manager.lua** and **core/sync_manager.lua**: Downloads and catalog sync
 - **core/catalog_manager.lua** and **core/state_manager.lua**: The list of catalogs and the shared state behind the settings
 - **services/http_client.lua**: HTTP requests and their redirects, including a catalog's custom headers

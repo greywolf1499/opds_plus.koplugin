@@ -103,6 +103,17 @@ function Settings:initializeDefaults()
 		self.data.navigation_thumbnails = true
 	end
 
+	-- Offline copies of catalog pages, see services/feed_cache.lua
+	if self.data.feed_cache_enabled == nil then
+		self.data.feed_cache_enabled = true
+	end
+	if self.data.feed_cache_saved_first == nil then
+		self.data.feed_cache_saved_first = true
+	end
+	if self.data.feed_cache_max_mb == nil then
+		self.data.feed_cache_max_mb = Constants.FEED_CACHE.DEFAULT_MAX_MB
+	end
+
 	-- Update settings
 	if self.data.ota_auto_check == nil then
 		self.data.ota_auto_check = true

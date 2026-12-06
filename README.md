@@ -25,6 +25,7 @@
 - **Book Info Dialog**: Open an at-a-glance details dialog with improved cover handling, showing the publisher, publication date and language when the catalog gives them
 - **Downloaded Books Marked**: Books already on the device get a ✓ on their cover (or at the end of their row), and their details offer **Open** to read them straight away
 - **Download Many Books at Once**: Download every book of a catalog page, or tick the ones you want, in the format you pick, skipping the books already on the device
+- **Offline Copies**: Catalog pages you open are kept on the device, so they open at once next time, are checked with the server in the background, and can be browsed with Wi-Fi off or the server down
 - **Series and Authors**: Every author of a book is listed. When the catalog provides it, the series and the book's number in it, such as ❖ Dune Chronicles #2, show in List View and in the Book Info Dialog (read from Calibre and Calibre-Web style descriptions, `dc:series` elements and Grimmory feeds)
 - **Sync Gesture Actions**: Trigger sync-related actions directly from configured gestures
 - **Keyboard and D-pad Navigation**: Browse catalogs on devices with hardware keys, without the touchscreen
@@ -221,6 +222,13 @@ settings in a row.
 
 #### Catalogs
 - **Default catalog** (new in 1.3.0): Choose the catalog you use most and it opens as soon as you open **OPDS Plus Catalog → Browse catalogs** (or its gesture), so you don't have to tap it every time. Press Back to return to the list of catalogs and pick another one. Choose **None** to always start from the list.
+- **Offline copies** (new in 1.7.0): catalog pages you open are kept on the device, in `<KOReader data dir>/cache/opds_plus/feeds`.
+  - **Keep offline copies of catalog pages**: enabled by default. Turning it off removes the copies.
+  - **Show saved pages first**: enabled by default. A page with a copy shows at once, and OPDS Plus asks the server in the background whether it changed (one request, which the server answers with "not modified" when it tags or dates its pages). A page that changed is redrawn once, in place, if you are still on its first page with nothing else open. Turned off, pages come from the server first and the copy only stands in when the server does not answer. Android always works that way.
+  - **Size limit**: 10 MB by default (1–200 MB). The pages the server sent or confirmed longest ago are removed first.
+  - **Clear offline copies**: removes them all and says how much space that freed.
+  - With Wi-Fi off, a page with a copy opens without asking for Wi-Fi, and its title ends in **(Offline)**, as it does when the server does not answer. A page never opened still asks for Wi-Fi. Search results are never kept.
+  - Copies are kept for catalogs without a username, password or custom headers. Each catalog's **Edit** dialog has **Keep offline copies** to choose for itself. Changing a catalog's address, login or headers, or deleting it, removes its copies.
 
 #### Appearance
 - **Display mode**: **List** (traditional list with covers on the left) or **Grid** (visual grid with larger covers).
@@ -328,6 +336,7 @@ This is not a limit on KOReader's total RAM use.
    - Catalog name
    - OPDS feed URL
    - Username and password, if the server needs them
+   - **Keep offline copies**, ticked for catalogs without a login (see [Offline copies](#catalogs))
 4. The new catalog will appear in your catalog list. Long-press it to edit or delete it
 
 Inside a catalog, the same menu's **Add catalog** saves the page you are on as a catalog of its own.
@@ -400,10 +409,12 @@ opds_plus.koplugin/
 │   └── constants.lua
 ├── services/
 │   ├── authentication.lua
+│   ├── background_task.lua
 │   ├── catalog_loader.lua
 │   ├── cover_cache.lua
 │   ├── cover_loader.lua
 │   ├── cover_memory.lua
+│   ├── feed_cache.lua
 │   ├── http_client.lua
 │   ├── image_loader.lua
 │   ├── kavita.lua
@@ -415,6 +426,7 @@ opds_plus.koplugin/
 ├── ui/
 │   ├── batch_download.lua
 │   ├── browser.lua
+│   ├── feed_copies.lua
 │   ├── utils.lua
 │   ├── dialogs/
 │   │   ├── book_info_dialog.lua
@@ -458,7 +470,7 @@ This file contains:
 - Update settings: whether to check weekly, when the last check was, and a skipped version
 - Local page-stream positions and synchronization baselines, without API tokens
 
-Cached covers are stored in `<KOReader data dir>/cache/opds_plus/`. To remove both, use KOReader's plugin manager and choose **Disable plugin and delete settings** or **Delete plugin and settings**. Downloaded books are never deleted.
+Cached covers and offline copies of catalog pages (in its `feeds` folder) are stored in `<KOReader data dir>/cache/opds_plus/`. To remove them and the settings, use KOReader's plugin manager and choose **Disable plugin and delete settings** or **Delete plugin and settings**. Downloaded books are never deleted.
 
 ## 🤝 Contributing
 
@@ -485,7 +497,8 @@ OPDS Plus collects no analytics and sends nothing to its author. It talks only t
 for the update check, to GitHub (which sees your IP address and the `OPDSPlus/<version>` user agent); the weekly
 check can be turned off under **Settings → Updates**. Catalog passwords, Kavita API keys in catalog addresses,
 and custom headers are saved as plain text in `opdsplus.lua`, and a password sent over an `http://` address
-travels unencrypted. [SECURITY.md](SECURITY.md) has the details and explains how to report a vulnerability.
+travels unencrypted. Offline copies of catalog pages keep pages and their addresses (with any key in them) as
+plain text in `cache/opds_plus/feeds`. [SECURITY.md](SECURITY.md) has the details and explains how to report a vulnerability.
 
 ## 📝 Known Issues & Limitations
 

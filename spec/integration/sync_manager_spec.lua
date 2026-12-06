@@ -331,6 +331,18 @@ describe("SyncManager", function()
 			}, browser.pending_syncs)
 		end)
 
+		it("takes every setting of the catalog it syncs, not the one browsed before", function()
+			server.headers = { ["X-Api-Key"] = "key" }
+			server.cache_offline = false
+			local browser = fill({ [SERVER_URL] = page({}) }, {
+				root_catalog_headers = { Cookie = "other" },
+				root_catalog_cache_offline = true,
+			})
+
+			assert.same({ ["X-Api-Key"] = "key" }, browser.root_catalog_headers)
+			assert.is_false(browser.root_catalog_cache_offline)
+		end)
+
 		it("keeps the series and language of a book to save with it", function()
 			local browser = fill({
 				[SERVER_URL] = page({ book("Dune", BOOKS .. "dune.epub", {

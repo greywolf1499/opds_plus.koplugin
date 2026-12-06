@@ -26,6 +26,7 @@ describe("FeedFetcher content negotiation", function()
 			cache = Cache,
 			["document/documentregistry"] = registry_stub.new(),
 			["ffi/sha2"] = require("support.sha256_stub"),
+			datastorage = require("support.datastorage").new(helper.tmpdir()),
 		}
 		for name, stand_in in pairs(ui.stubs) do
 			stubs[name] = stand_in

@@ -32,7 +32,57 @@ function CatalogUtils.buildRootEntry(server)
 		sync       = server.sync,
 		stream_sync = server.stream_sync,
 		folder_template = server.folder_template,
+		cache_offline = server.cache_offline,
 	}
+end
+
+--- Whether pages of a catalog (a server or catalog entry) are saved for browsing without Wi-Fi. Catalogs
+-- without a username, password or custom headers are by default; any catalog can be opted in or out with
+-- its cache_offline field.
+function CatalogUtils.keepsOfflineCopies(catalog)
+	if type(catalog) ~= "table" then
+		return false
+	end
+	if catalog.cache_offline ~= nil then
+		return catalog.cache_offline == true
+	end
+	local function set(value)
+		return value ~= nil and value ~= ""
+	end
+	if set(catalog.username) or set(catalog.password) then
+		return false
+	end
+	return not (type(catalog.headers) == "table" and next(catalog.headers) ~= nil)
+end
+
+--- A hash that changes when what a catalog page shows changes (titles, authors, covers, descriptions,
+-- links, reading progress, the next page) and not when only its feed times do: Calibre-Web stamps every
+-- answer with the current time.
+-- @param items table|nil Item table of the page (with .hrefs)
+-- @return string Hex SHA-256
+function CatalogUtils.itemsSignature(items)
+	local parts = {}
+	local function add(value)
+		local kind = type(value)
+		parts[#parts + 1] = (kind == "string" or kind == "number" or kind == "boolean") and tostring(value) or ""
+	end
+	for _, item in ipairs(items or {}) do
+		add(item.text)
+		add(item.title)
+		add(item.author)
+		add(item.url)
+		add(item.cover_url)
+		add(item.content)
+		for _, acquisition in ipairs(item.acquisitions or {}) do
+			add(acquisition.type)
+			add(acquisition.href)
+			add(acquisition.count)
+			add(acquisition.last_read)
+		end
+		parts[#parts + 1] = "\30"
+	end
+	add(items and items.hrefs and items.hrefs.next)
+	return require("ffi/sha2").sha256(table.concat(parts, "\31"))
 end
 
 --- Parse title from entry (handles both string and table formats)

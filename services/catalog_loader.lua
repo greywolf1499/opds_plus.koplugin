@@ -7,13 +7,23 @@ local _ = require("gettext")
 
 local FeedFetcher = require("core.feed_fetcher")
 local NavigationHandler = require("core.navigation_handler")
+local BackgroundTask = require("services.background_task")
+local Constants = require("models.constants")
+local CatalogUtils = require("utils.catalog_utils")
 local Debug = require("utils.debug")
 local Result = require("utils.result")
+local UrlUtils = require("utils.url_utils")
 
 local CatalogLoader = {}
 
+--- Read a catalog page into a packet the UI process can use. Runs in a subprocess, or here for a saved copy.
+-- context.feed_cache ({ catalog, max_bytes }) lets the page be saved and shown from its saved copy;
+-- context.cache_only shows only saved copies. The packet's `copy` ({ stale, saved_at }) tells that a copy
+-- was shown, and `missing_copy` that a page asked for without the network has none.
 function CatalogLoader.prepare(url, context)
 	local state = FeedFetcher.newRequestState(context.basic_auth_origin or false)
+	state.disk = context.feed_cache
+	state.cache_only = context.cache_only or nil
 	context.fetch_state = state
 	local result = Result.wrapPcall(function()
 		if context.authentication then
@@ -31,15 +41,51 @@ function CatalogLoader.prepare(url, context)
 		return { items = items, facets = facets, search = search, state = state }
 	end)()
 	if result:isErr() then
+		-- A page that could not be read is not saved to be shown again
+		state.disk_writes, state.disk_touches = {}, {}
 		return { error = result.error, state = state }
 	end
-	return result.value
+	local packet = result.value
+	if state.served_copy then
+		packet.copy = { stale = state.stale, saved_at = state.saved_at }
+	end
+	if state.missing and state.missing[UrlUtils.stripFragment(url)] then
+		packet.missing_copy = true
+	end
+	return packet
+end
+
+--- Whether saved pages can be checked with the server after they are shown (not where KOReader cannot
+-- fork, as on Android)
+function CatalogLoader.canRevalidate()
+	return BackgroundTask.available()
+end
+
+--- Ask the server about a page that was shown from its saved copy, in a background process that input
+-- does not cancel. What it learns updates the copies; its messages are dropped.
+-- @param callback function(result) { ok, signature } (signature: CatalogUtils.itemsSignature of the page
+-- now, when ok), or nil when it could not be checked
+-- @return table|nil The task (task:cancel()), or nil when no background process could be started
+function CatalogLoader.revalidate(url, context, callback)
+	local online = {}
+	for name, value in pairs(context) do online[name] = value end
+	online.cache_only = nil
+	return BackgroundTask.start(function()
+		local packet = CatalogLoader.prepare(url, online)
+		local state = packet.state
+		local ok = not packet.error and not state.stale and #state.errors == 0
+		state.errors = {}
+		return { ok = ok, signature = ok and CatalogUtils.itemsSignature(packet.items) or nil, state = state }
+	end, function(result)
+		if result and result.state then
+			FeedFetcher.applyRequestState(result.state, { quiet = true })
+		end
+		callback(result and { ok = result.ok, signature = result.signature } or nil)
+	end, Constants.FEED_CACHE.REVALIDATE_TIMEOUT)
 end
 
 function CatalogLoader.start(url, context, callback)
 	local job = { running = true, cancelled = false }
-	local widget = TrapWidget:new { text = _("Loading catalog... (tap or press a key to cancel)") }
-	job.widget = widget
 
 	local function deliver(packet)
 		if job.cancelled then return end
@@ -58,6 +104,24 @@ function CatalogLoader.start(url, context, callback)
 			callback(packet)
 		end
 	end
+
+	if context.cache_only then
+		-- A saved copy is read here: no subprocess to start and no "Loading" message to flash
+		job.running = false
+		function job:cancel()
+			if self.cancelled then return true end
+			self.cancelled = true
+			callback(nil, true)
+			return true
+		end
+		UIManager:nextTick(function()
+			if not job.cancelled then deliver(CatalogLoader.prepare(url, context)) end
+		end)
+		return job
+	end
+
+	local widget = TrapWidget:new { text = _("Loading catalog... (tap or press a key to cancel)") }
+	job.widget = widget
 
 	function job:cancel()
 		if self.cancelled then return true end

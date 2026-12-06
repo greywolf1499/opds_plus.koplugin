@@ -6,7 +6,7 @@ local ui_stub = require("support.ui")
 local registry_stub = require("support.documentregistry")
 
 describe("FeedFetcher", function()
-	local FeedFetcher, HttpClient, http, socketutil, ui, Cache
+	local FeedFetcher, HttpClient, http, socketutil, ui, Cache, data_dir
 
 	local URL = "https://library.example.org/opds/"
 	local FEED = "<feed><title>Library</title><entry><title>A Book</title></entry></feed>"
@@ -23,6 +23,9 @@ describe("FeedFetcher", function()
 			cache = Cache,
 			["document/documentregistry"] = registry_stub.new(),
 			["ffi/sha2"] = require("support.sha256_stub"),
+			datastorage = require("support.datastorage").new(data_dir),
+			-- CatalogLoader checks saved pages in a forked KOReader; these specs only prepare pages.
+			["services.background_task"] = { available = function() return false end },
 		}
 		for name, stand_in in pairs(ui.stubs) do
 			stubs[name] = stand_in
@@ -40,6 +43,7 @@ describe("FeedFetcher", function()
 
 	before_each(function()
 		helper.reset()
+		data_dir = helper.tmpdir()
 		http = fake_http.new()
 		socketutil = socketutil_stub.new()
 		ui = ui_stub.new()
@@ -258,6 +262,267 @@ describe("FeedFetcher", function()
 			assert.same({}, ui:texts())
 			FeedFetcher.applyRequestState(state)
 			assert.same({ "Catalog not found." }, ui:texts())
+		end)
+	end)
+
+	describe("saved copies on disk", function()
+		local CATALOG = "https://library.example.org/opds"
+		local FeedCache
+
+		local function disk_state(options)
+			local state = FeedFetcher.newRequestState()
+			state.disk = { catalog = CATALOG, max_bytes = 1024 * 1024 }
+			for name, value in pairs(options or {}) do state[name] = value end
+			return state
+		end
+
+		local function save(xml, fields)
+			local page = { xml = xml or FEED, url = URL, catalog = CATALOG }
+			for name, value in pairs(fields or {}) do page[name] = value end
+			assert.is_true(FeedCache.put(FeedFetcher.copyKey(URL), page))
+		end
+
+		before_each(function()
+			FeedCache = require("services.feed_cache")
+		end)
+
+		it("saves a new page only when the UI process applies the reader's state", function()
+			route(URL, { code = 200, body = FEED, headers = { ["Content-Type"] = "application/atom+xml" } })
+			local state = disk_state()
+
+			assert.equals("Library", FeedFetcher.parseFeed(URL, nil, nil, nil, state).feed.title)
+			assert.is_false(FeedFetcher.hasCopy(URL))
+
+			FeedFetcher.applyRequestState(state)
+			local copy = FeedCache.get(FeedFetcher.copyKey(URL))
+			assert.equals(FEED, copy.xml)
+			assert.equals(URL, copy.url)
+			assert.equals(CATALOG, copy.catalog)
+			assert.equals("application/atom+xml", copy.content_type)
+			assert.is_true(FeedFetcher.hasCopy(URL .. "#fragment"))
+		end)
+
+		it("saves nothing for a load that may not keep copies (search results, private catalogs)", function()
+			route(URL, { code = 200, body = FEED, headers = { ETag = '"v1"' } })
+			local state = FeedFetcher.newRequestState()
+
+			FeedFetcher.parseFeed(URL, nil, nil, nil, state)
+			FeedFetcher.applyRequestState(state)
+
+			assert.is_false(FeedFetcher.hasCopy(URL))
+		end)
+
+		it("saves no web page that came back instead of a catalog", function()
+			route(URL, { code = 200, body = "<!DOCTYPE html><html><body>Login</body></html>" })
+			local state = disk_state()
+
+			assert.is_nil(FeedFetcher.parseFeed(URL, nil, nil, nil, state))
+			FeedFetcher.applyRequestState(state, { quiet = true })
+
+			assert.is_false(FeedFetcher.hasCopy(URL))
+			assert.same({}, ui:texts())
+		end)
+
+		it("asks the server about the saved copy and counts a 304 as saved now", function()
+			save(FEED, { etag = '"v1"', content_type = "application/atom+xml" })
+			local key = FeedFetcher.copyKey(URL)
+			local path = data_dir .. "/cache/opds_plus/feeds/" .. require("support.sha256_stub").sha256(key) .. ".feed"
+			local hour_ago = os.time() - 3600
+			assert.is_true(require("lfs").touch(path, hour_ago, hour_ago))
+			assert.equals(hour_ago, FeedCache.get(key).saved_at)
+			route(URL, { code = 304 })
+			local state = disk_state()
+
+			assert.equals("Library", FeedFetcher.parseFeed(URL, nil, nil, nil, state).feed.title)
+			assert.equals('"v1"', http.requests[1].headers["If-None-Match"])
+			assert.is_nil(state.served_copy)
+			assert.equals(hour_ago, FeedCache.get(key).saved_at)
+
+			FeedFetcher.applyRequestState(state)
+			assert.is_true(FeedCache.get(key).saved_at >= hour_ago + 3600 - 1)
+			-- the confirmed copy is kept in memory too: the next load asks with its validator
+			FeedFetcher.parseFeed(URL)
+			assert.equals('"v1"', http.requests[2].headers["If-None-Match"])
+		end)
+
+		it("writes a page back when the server confirms a copy that only memory still had", function()
+			route(URL, { code = 200, body = FEED, headers = { ETag = '"v1"' } })
+			FeedFetcher.parseFeed(URL)
+			route(URL, { code = 304 })
+			http.routes = { http.routes[2] }
+			local state = disk_state()
+
+			FeedFetcher.parseFeed(URL, nil, nil, nil, state)
+			FeedFetcher.applyRequestState(state)
+
+			assert.equals(FEED, FeedCache.get(FeedFetcher.copyKey(URL)).xml)
+			assert.equals('"v1"', FeedCache.get(FeedFetcher.copyKey(URL)).etag)
+		end)
+
+		it("replaces the saved copy with a changed page", function()
+			save(FEED, { etag = '"v1"' })
+			local changed = FEED:gsub("A Book", "Another Book")
+			route(URL, { code = 200, body = changed, headers = { ETag = '"v2"' } })
+			local state = disk_state()
+
+			FeedFetcher.parseFeed(URL, nil, nil, nil, state)
+			FeedFetcher.applyRequestState(state)
+
+			assert.equals(changed, FeedCache.get(FeedFetcher.copyKey(URL)).xml)
+			assert.equals('"v2"', FeedCache.get(FeedFetcher.copyKey(URL)).etag)
+		end)
+
+		it("shows the saved copy without the network when asked to", function()
+			save(FEED, { response_url = URL .. "moved" })
+			local state = disk_state({ cache_only = true })
+
+			local feed = FeedFetcher.parseFeed(URL, nil, nil, nil, state)
+
+			assert.equals("Library", feed.feed.title)
+			assert.same({}, http.requests)
+			assert.is_true(state.served_copy)
+			assert.is_number(state.saved_at)
+			assert.is_nil(state.stale)
+			FeedFetcher.applyRequestState(state)
+			assert.same({}, ui:texts())
+		end)
+
+		it("reports a page with no saved copy as missing, without the network or a message", function()
+			local state = disk_state({ cache_only = true })
+			local context = require("support.context")()
+			local items = FeedFetcher.genItemTableFromURL(URL, nil, nil, nil, function(catalog, address)
+				return require("core.mappers.atom").map(catalog, address, context)
+			end, state)
+
+			assert.same({}, items)
+			assert.is_true(state.missing[URL])
+			assert.same({}, http.requests)
+			FeedFetcher.applyRequestState(state)
+			assert.same({}, ui:texts())
+		end)
+
+		local failures = {
+			{ "can't be reached", { error = "timeout" } },
+			{ "fails with a server error", { code = 503 } },
+		}
+		for _, case in ipairs(failures) do
+			it("shows the saved copy when the server " .. case[1] .. ", without an error", function()
+				save(FEED, { etag = '"v1"' })
+				route(URL, case[2])
+				local state = disk_state()
+
+				local feed = FeedFetcher.parseFeed(URL, nil, nil, nil, state)
+
+				assert.equals("Library", feed.feed.title)
+				assert.is_true(state.stale)
+				assert.is_true(state.served_copy)
+				FeedFetcher.applyRequestState(state)
+				assert.same({}, ui:texts())
+			end)
+		end
+
+		it("does not hide answers that a copy can't stand in for (not found, authentication)", function()
+			for _, code in ipairs({ 404, 401 }) do
+				save(FEED)
+				http.routes = {}
+				route(URL, { code = code })
+				local state = disk_state()
+
+				assert.is_nil(FeedFetcher.parseFeed(URL, nil, nil, nil, state))
+				assert.is_nil(state.stale)
+				assert.equals(1, #state.errors)
+			end
+		end)
+
+		it("does not fall back to a copy that only memory has when no copies may be kept", function()
+			route(URL, { code = 200, body = FEED, headers = { ETag = '"v1"' } })
+			FeedFetcher.parseFeed(URL)
+			http.routes = {}
+			route(URL, { code = 503 })
+			local state = FeedFetcher.newRequestState()
+
+			assert.is_nil(FeedFetcher.parseFeed(URL, nil, nil, nil, state))
+			assert.equals(1, #state.errors)
+		end)
+
+		it("keys copies by credentials, so another account never sees them", function()
+			save(FEED)
+
+			assert.is_true(FeedFetcher.hasCopy(URL))
+			assert.is_false(FeedFetcher.hasCopy(URL, "reader", "secret", URL))
+		end)
+
+		it("keeps copies when another server's custom headers change, but not when their own do", function()
+			local function headers(own, other)
+				HttpClient.setCatalogs({
+					{ url = CATALOG, headers = { { name = "X-Api-Key", value = own } } },
+					{ url = "https://other.example/opds", headers = { { name = "X-Api-Key", value = other } } },
+				})
+			end
+			headers("mine", "one")
+			save(FEED)
+
+			headers("mine", "two")
+			assert.is_true(FeedFetcher.hasCopy(URL))
+			headers("changed", "two")
+			assert.is_false(FeedFetcher.hasCopy(URL))
+		end)
+
+		it("replaces an older saved copy when the server confirms the newer one memory has", function()
+			save(FEED, { etag = '"v1"' })
+			local changed = FEED:gsub("A Book", "Another Book")
+			route(URL, { code = 200, body = changed, headers = { ETag = '"v2"' } })
+			FeedFetcher.parseFeed(URL)
+			http.routes = {}
+			route(URL, { code = 304 })
+			local state = disk_state()
+
+			assert.is_table(FeedFetcher.parseFeed(URL, nil, nil, nil, state))
+			assert.equals('"v2"', http.requests[2].headers["If-None-Match"])
+			FeedFetcher.applyRequestState(state)
+
+			assert.equals(changed, FeedCache.get(FeedFetcher.copyKey(URL)).xml)
+			assert.equals('"v2"', FeedCache.get(FeedFetcher.copyKey(URL)).etag)
+		end)
+
+		it("saves no page a redirect brought from a server with custom headers of its own, and drops the old copy", function()
+			local OTHER = "https://files.example.net/feed.xml"
+			HttpClient.setCatalogs({ { url = "https://files.example.net/", headers = { { name = "X-Api-Key", value = "abc" } } } })
+			save(FEED)
+			route(URL, { code = 302, headers = { Location = OTHER } })
+			route(OTHER, { code = 200, body = FEED, headers = { ETag = '"v1"' } })
+			local state = disk_state()
+
+			assert.equals("Library", FeedFetcher.parseFeed(URL, nil, nil, nil, state).feed.title)
+			FeedFetcher.applyRequestState(state)
+
+			assert.is_false(FeedFetcher.hasCopy(URL))
+		end)
+
+		it("saves a page a redirect brought from a server with no custom headers", function()
+			local OTHER = "https://files.example.net/feed.xml"
+			route(URL, { code = 302, headers = { Location = OTHER } })
+			route(OTHER, { code = 200, body = FEED })
+			local state = disk_state()
+
+			FeedFetcher.parseFeed(URL, nil, nil, nil, state)
+			FeedFetcher.applyRequestState(state)
+
+			assert.equals(OTHER, FeedCache.get(FeedFetcher.copyKey(URL)).response_url)
+		end)
+
+		it("saves no page that could not be read", function()
+			helper.reset()
+			data_dir = helper.tmpdir()
+			load_fetcher({ ["core.parser"] = { parse = function() error("boom") end } })
+			FeedCache = require("services.feed_cache")
+			route(URL, { code = 200, body = FEED, headers = { ETag = '"v1"' } })
+			local state = disk_state()
+
+			assert.is_true(FeedFetcher.parseFeedResult(URL, nil, nil, nil, state):isErr())
+			FeedFetcher.applyRequestState(state, { quiet = true })
+
+			assert.is_false(FeedFetcher.hasCopy(URL))
 		end)
 	end)
 
@@ -746,6 +1011,7 @@ describe("FeedFetcher", function()
 
 		it("is an error when parsing raises", function()
 			helper.reset()
+			data_dir = helper.tmpdir()
 			load_fetcher({
 				["core.parser"] = {
 					parse = function()

@@ -14,6 +14,7 @@ local T = ffiUtil.template
 
 local Constants = require("models.constants")
 local BatchDownload = require("ui.batch_download")
+local CatalogUtils = require("utils.catalog_utils")
 local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
 local HttpClient = require("services.http_client")
 local RequestHeaders = require("utils.request_headers")
@@ -326,7 +327,12 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 	-- nil: the download subfolders of all catalogs; "": none
 	local folder_template = item and item.folder_template
 
-	local dialog, check_button_raw_names, check_button_sync_catalog, check_button_stream_sync
+	-- Kept as it is unless the box is ticked or unticked; a choice equal to the default is stored as nil, so
+	-- the catalog follows its credentials and headers when they change later
+	local keep_copies_touched = false
+
+	local dialog, check_button_raw_names, check_button_sync_catalog, check_button_stream_sync,
+		check_button_keep_copies
 
 	-- Kept short: it shares the row with Cancel and Save, and a longer label is cut off once a count is added
 	local function headersButtonText()
@@ -461,6 +467,15 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 						new_fields[7] = headers
 						new_fields[8] = check_button_stream_sync.checked or nil
 						new_fields[9] = folder_template
+						if keep_copies_touched then
+							local default = CatalogUtils.keepsOfflineCopies({
+								username = new_fields[3], password = new_fields[4], headers = headers,
+							})
+							local checked = check_button_keep_copies.checked == true
+							if checked ~= default then new_fields[10] = checked end
+						elseif item then
+							new_fields[10] = item.cache_offline
+						end
 						local function save()
 							browser:editCatalogFromInput(new_fields, item)
 							UIManager:close(dialog)
@@ -494,9 +509,18 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 		checked = item and item.stream_sync == true,
 		parent = dialog,
 	}
+	check_button_keep_copies = CheckButton:new {
+		text = _("Keep offline copies"),
+		checked = CatalogUtils.keepsOfflineCopies(item or {}),
+		callback = function()
+			keep_copies_touched = true
+		end,
+		parent = dialog,
+	}
 	dialog:addWidget(check_button_raw_names)
 	dialog:addWidget(check_button_sync_catalog)
 	dialog:addWidget(check_button_stream_sync)
+	dialog:addWidget(check_button_keep_copies)
 
 	return dialog
 end
@@ -578,7 +602,7 @@ function OPDSMenuBuilder.buildSearchDialog(browser, item_url)
 						UIManager:close(dialog)
 						browser.catalog_title = _("Search results")
 						local search_url = UrlUtils.buildSearchUrl(item_url, util.urlEncode(dialog:getInputText()))
-						browser:updateCatalog(search_url)
+						browser:updateCatalog(search_url, false, { search = true })
 					end,
 				},
 			},

@@ -30,12 +30,15 @@ end
 -- @param item_table table Current item table
 -- @param fields table Input fields: [1]=title, [2]=url, [3]=username, [4]=password, [5]=raw_names, [6]=sync,
 -- [7]=custom HTTP headers (a list of { name, value }, copied; none when empty or nil), [8]=stream progress sync,
--- [9]=download subfolders (nil for those of all catalogs, "" for none)
+-- [9]=download subfolders (nil for those of all catalogs, "" for none), [10]=keep copies of its pages for
+-- browsing without Wi-Fi (true or false; nil to keep them when it has no credentials or custom headers)
 -- @param item table|nil Existing item to update (nil for new)
 -- @param no_refresh boolean Don't refresh item table if true
 -- @return number, number New index, item number for refresh
 function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, no_refresh)
 	local headers = RequestHeaders.copy(fields[7])
+	local cache_offline = fields[10]
+	if type(cache_offline) ~= "boolean" then cache_offline = nil end
 	local new_server = {
 		title     = fields[1],
 		url       = fields[2]:match("^%a+://") and fields[2] or "http://" .. fields[2],
@@ -46,6 +49,7 @@ function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, 
 		headers   = headers and #headers > 0 and headers or nil,
 		stream_sync = fields[8] == true or nil,
 		folder_template = fields[9],
+		cache_offline = cache_offline,
 	}
 
 	local new_item = CatalogUtils.buildRootEntry(new_server)
@@ -372,6 +376,7 @@ function CatalogManager.duplicateCatalog(server, new_title)
 		sync = server.sync,
 		headers = headers and #headers > 0 and headers or nil,
 		folder_template = server.folder_template,
+		cache_offline = server.cache_offline,
 		last_download = nil, -- Don't copy sync state
 	}
 end

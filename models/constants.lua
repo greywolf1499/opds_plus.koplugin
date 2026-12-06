@@ -123,6 +123,17 @@ local Constants = {
 		MAX_TTL_MINUTES = 10080, -- 7 days
 	},
 
+	-- Saved catalog pages for offline browsing (services/feed_cache.lua)
+	FEED_CACHE = {
+		MAX_ENTRY_BYTES = 2 * 1024 * 1024,
+		DEFAULT_MAX_MB = 10,
+		MIN_MAX_MB = 1,
+		MAX_MAX_MB = 200,
+		-- At most this many saved pages are checked with the server after they were shown
+		MAX_REVALIDATE = 10,
+		REVALIDATE_TIMEOUT = 60,
+	},
+
 	-- UI Icons
 	ICONS = {
 		MENU = "appbar.menu",

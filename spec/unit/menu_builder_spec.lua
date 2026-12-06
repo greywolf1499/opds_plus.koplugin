@@ -67,4 +67,109 @@ describe("the catalog menus", function()
 			end)
 		end)
 	end
+
+	describe("the catalog dialog", function()
+		local KEEP = "Keep offline copies"
+		local saved, typed
+
+		before_each(function()
+			saved, typed = {}, {}
+			helper.reset()
+			local stubs = {}
+			for name, stub in pairs(ui.stubs) do stubs[name] = stub end
+			stubs["ui/widget/multiinputdialog"] = {
+				new = function(_, dialog)
+					dialog.widgets = {}
+					function dialog:addWidget(widget) self.widgets[#self.widgets + 1] = widget end
+					function dialog:getFields() return typed end
+					function dialog:onCloseKeyboard() end
+					return dialog
+				end,
+			}
+			stubs["ui/widget/checkbutton"] = {
+				new = function(_, button)
+					function button:onTapCheckButton()
+						self.checked = not self.checked
+						if self.callback then self.callback() end
+					end
+					return button
+				end,
+			}
+			MenuBuilder = helper.load("ui.dialogs.menu_builder", stubs)
+			browser.editCatalogFromInput = function(_, fields, item)
+				saved[#saved + 1] = { fields = fields, item = item }
+			end
+		end)
+
+		local function checkbox(dialog, text)
+			for _, widget in ipairs(dialog.widgets) do
+				if widget.text == text then return widget end
+			end
+		end
+
+		local function save(dialog)
+			for _, row in ipairs(dialog.buttons) do
+				for _, button in ipairs(row) do
+					if button.text == "Save" then return button.callback() end
+				end
+			end
+		end
+
+		local function edit(item, fields)
+			typed = fields
+			return MenuBuilder.buildCatalogEditDialog(browser, item)
+		end
+
+		it("offers to keep offline copies, ticked for a catalog without credentials", function()
+			assert.is_true(checkbox(edit(nil, {}), KEEP).checked)
+			assert.is_true(checkbox(edit({ url = "https://a.example", cache_offline = true, username = "ann" }, {}), KEEP).checked)
+			assert.is_false(checkbox(edit({ url = "https://a.example", username = "ann" }, {}), KEEP).checked)
+			assert.is_false(checkbox(edit({ url = "https://a.example", cache_offline = false }, {}), KEEP).checked)
+		end)
+
+		it("keeps the catalog's choice when the box was not touched", function()
+			for _, choice in ipairs({ true, false }) do
+				save(edit({ url = "https://a.example", cache_offline = choice }, { "A", "https://a.example", "", "" }))
+				assert.equals(choice, saved[#saved].fields[10])
+			end
+			save(edit(nil, { "A", "https://a.example", "ann", "secret" }))
+			assert.is_nil(saved[#saved].fields[10])
+		end)
+
+		it("stores a choice only when it differs from what the catalog gets by default", function()
+			local dialog = edit({ url = "https://a.example", cache_offline = true }, { "A", "https://a.example", "", "" })
+			local box = checkbox(dialog, KEEP)
+			box:onTapCheckButton()
+			box:onTapCheckButton()
+			save(dialog)
+			assert.is_nil(saved[1].fields[10])
+
+			dialog = edit(nil, { "A", "https://a.example", "", "" })
+			checkbox(dialog, KEEP):onTapCheckButton()
+			save(dialog)
+			assert.is_false(saved[2].fields[10])
+
+			dialog = edit({ url = "https://a.example" }, { "A", "https://a.example", "ann", "secret" })
+			box = checkbox(dialog, KEEP)
+			box:onTapCheckButton()
+			box:onTapCheckButton()
+			save(dialog)
+			assert.is_true(saved[3].fields[10])
+		end)
+	end)
+
+	it("marks searches as search results, which are never saved", function()
+		local updated
+		browser.updateCatalog = function(_, search_url, paths_updated, options)
+			updated = { url = search_url, paths_updated = paths_updated, options = options }
+		end
+		local dialog = MenuBuilder.buildSearchDialog(browser, "https://a.example/search?q=%s")
+		dialog.getInputText = function() return "dune" end
+
+		ui:press(dialog, "Search")
+
+		assert.equals("Search results", browser.catalog_title)
+		assert.is_falsy(updated.paths_updated)
+		assert.same({ search = true }, updated.options)
+	end)
 end)

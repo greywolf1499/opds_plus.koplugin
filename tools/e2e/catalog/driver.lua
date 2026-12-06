@@ -715,6 +715,7 @@ local function delsettings_steps()
             local StateManager = require("core.state_manager")
             local CoverCache = require("services.cover_cache")
             local LocalLibrary = require("services.local_library_index")
+            local FeedCache = require("services.feed_cache")
             local p = plugin()
             close_browser(p)
             local function exists(path) return lfs.attributes(path, "mode") ~= nil end
@@ -729,6 +730,8 @@ local function delsettings_steps()
             remove_cache_files() -- the exact count below needs a cold cache; earlier scenarios leave covers behind
             CoverCache.put("http://example.test/del-a.png", "payload-a", 0)
             CoverCache.put("http://example.test/del-b.png", "payload-b", 0)
+            FeedCache.put("seed", { xml = "<feed/>", url = BASE .. "/opds", catalog = BASE .. "/opds" }, 0)
+            c.check("seed.feed_copy", FeedCache.stats().count >= 1, FeedCache.stats().count)
             G_reader_settings:saveSetting("download_dir", tmp_root .. "/downloads")
             c.check("seed.settings_file", exists(settings_file))
             c.check("seed.backup_file", exists(settings_file .. ".old"))
@@ -756,6 +759,7 @@ local function delsettings_steps()
             c.check("needs_no_late_requires", #late == 0, table.concat(late, ","))
             c.check("settings_file_removed", not exists(settings_file))
             c.check("backup_file_removed", not exists(settings_file .. ".old"))
+            c.check("feed_copies_removed", not exists(cache_parent .. "/feeds"))
             c.check("cover_cache_removed", not exists(cache_parent))
             c.check("library_ledger_removed", not exists(p.library_file) and not exists(p.library_file .. ".old"))
             c.check("shared_download_dir_kept", G_reader_settings:readSetting("download_dir") == tmp_root .. "/downloads")
@@ -1140,18 +1144,32 @@ end
 -- Parallel cover downloads (#98): drive services.image_loader directly against slow mock covers ---------------
 
 local fork_pids = {}
-local real_run_in_subprocess
+local real_run_in_subprocess, real_background_start
+local in_background_task = false
 
--- ImageLoader uses files; Trapper's catalog workers use pipes. Count them only when requested.
+-- ImageLoader uses files; Trapper's catalog workers use pipes. Count them only when requested. The
+-- background checks of saved catalog pages (services/background_task.lua) also use files: they are
+-- counted with the catalog workers, not the cover ones.
 local function watch_forks(include_catalogs)
     local FFIUtil = require("ffi/util")
+    local BackgroundTask = require("services.background_task")
     if real_run_in_subprocess then return end
     real_run_in_subprocess = FFIUtil.runInSubProcess
     ---@diagnostic disable-next-line: duplicate-set-field
     FFIUtil.runInSubProcess = function(...)
         local pid, fd = real_run_in_subprocess(...)
-        if pid and (include_catalogs or select(2, ...) ~= true) then fork_pids[#fork_pids + 1] = pid end
+        local catalog = select(2, ...) == true or in_background_task
+        if pid and (include_catalogs or not catalog) then fork_pids[#fork_pids + 1] = pid end
         return pid, fd
+    end
+    real_background_start = BackgroundTask.start
+    ---@diagnostic disable-next-line: duplicate-set-field
+    BackgroundTask.start = function(...)
+        in_background_task = true
+        local ok, task = pcall(real_background_start, ...)
+        in_background_task = false
+        if not ok then error(task, 0) end
+        return task
     end
 end
 
@@ -1159,6 +1177,8 @@ local function unwatch_forks()
     if real_run_in_subprocess then
         require("ffi/util").runInSubProcess = real_run_in_subprocess
         real_run_in_subprocess = nil
+        require("services.background_task").start = real_background_start
+        real_background_start = nil
     end
 end
 
@@ -4283,6 +4303,8 @@ local function condget_steps()
             current = "condget"
             p = plugin()
             close_browser(p)
+            require("services.feed_cache").clear()
+            require("core.feed_fetcher").clearCache()
             cond("reset")
             server = add_server(p, "Mock Conditional", "/opds/cond")
             b = open_browser()
@@ -4296,33 +4318,171 @@ local function condget_steps()
         function()
             b:onMenuSelect(find_item(b, "Mock Conditional"))
         end,
-        function()
-            local stats = cond()
+        -- The saved page shows at once; a background process then asks the server whether it changed.
+        function(advance)
             c.check("second_open_lists_the_feed", #b.item_table == first_items, #b.item_table)
-            c.check("no_head_requests", stats.HEAD == nil, stats.HEAD)
-            c.check("one_get_per_open", (stats.GET or 0) + (stats["GET 304"] or 0) == 2, stats.GET)
-            c.check("second_open_was_not_modified", stats["GET 304"] == 1, stats["GET 304"])
-            -- a feed that changed is fetched again
-            cond("bump")
-            b:onReturn()
+            wait_for(function() return cond()["GET 304"] == 1 end, 20, function()
+                local stats = cond()
+                c.check("no_head_requests", stats.HEAD == nil, stats.HEAD)
+                c.check("one_get_per_open", (stats.GET or 0) + (stats["GET 304"] or 0) == 2, stats.GET)
+                c.check("second_open_was_not_modified", stats["GET 304"] == 1, stats["GET 304"])
+                -- a feed that changed is fetched again
+                cond("bump")
+                b:onReturn()
+                advance()
+            end)
+            return "async"
         end,
         function()
             b:onMenuSelect(find_item(b, "Mock Conditional"))
         end,
+        function(advance)
+            wait_for(function() return cond().GET == 2 end, 20, function()
+                local stats = cond()
+                c.check("changed_feed_lists_the_feed", #b.item_table == first_items, #b.item_table)
+                c.check("changed_feed_fetched_again", stats.GET == 2 and stats["GET 304"] == 1 and stats.HEAD == nil,
+                    tostring(stats.GET) .. "/" .. tostring(stats["GET 304"]))
+                -- a server that only dates its feeds
+                local FeedFetcher = require("core.feed_fetcher")
+                local first = FeedFetcher.parseFeed(BASE .. "/opds/lmonly")
+                local second = FeedFetcher.parseFeed(BASE .. "/opds/lmonly")
+                stats = cond()
+                c.check("dated_feed_parses_twice", first ~= nil and second ~= nil)
+                c.check("dated_feed_was_not_modified", stats["GET 304"] == 2, stats["GET 304"])
+                close_browser(p)
+                remove_server(p, server)
+                require("services.feed_cache").clear()
+                c.finish()
+                advance()
+            end)
+            return "async"
+        end,
+    }
+end
+
+-- Offline copies of catalog pages: a page opened once shows at once next time and is replaced in place when
+-- the server changed it; it can be browsed with Wi-Fi off or the server down; nothing is kept once that is
+-- turned off.
+local function offline_steps()
+    local c = checker("offline")
+    local FeedCache = require("services.feed_cache")
+    local p, b, server, other, offline
+    local function cond(action)
+        local http = require("socket.http")
+        http.TIMEOUT = 5
+        local body = http.request(BASE .. "/__cond" .. (action and ("/" .. action) or ""))
+        return require("rapidjson").decode(body or "{}") or {}
+    end
+    local function title()
+        return b.title_bar and b.title_bar.title
+    end
+    return {
+        function()
+            current = "offline"
+            p = plugin()
+            close_browser(p)
+            -- what earlier scenarios left in memory would turn the first open into "not modified"
+            FeedCache.clear()
+            require("core.feed_fetcher").clearCache()
+            cond("reset")
+            server = add_server(p, "Mock Offline Shelf", "/opds/cond")
+            other = add_server(p, "Mock Never Opened", "/opds/lmonly")
+            b = open_browser()
+            b:onMenuSelect(find_item(b, "Mock Offline Shelf"))
+        end,
+        function()
+            c.check("online.lists_the_feed", #b.item_table == 5, #b.item_table)
+            c.check("online.saved_a_copy", FeedCache.stats().count == 1, FeedCache.stats().count)
+            c.check("online.title_plain", title() == "Mock Offline Shelf", title())
+            b:onReturn()
+            cond("grow")
+            cond("bump")
+            -- the server takes its time, so the saved copy is seen before the background check ends
+            cond("slow")
+        end,
+        function()
+            -- KOReader's start-up notice may still be up: the page is only redrawn under no other window
+            close_window_with_text("Documents will be rendered")
+            b:onMenuSelect(find_item(b, "Mock Offline Shelf"))
+        end,
+        function(advance)
+            c.check("saved.shows_the_copy_at_once", #b.item_table == 5, #b.item_table)
+            wait_for(function() return #b.item_table == 6 end, 20, function(ok)
+                c.check("saved.refreshed_in_place", ok, #b.item_table)
+                c.check("saved.title_plain", title() == "Mock Offline Shelf", title())
+                local stats = cond()
+                c.check("saved.asked_once", stats.GET == 2, stats.GET)
+                b:onReturn()
+                advance()
+            end)
+            return "async"
+        end,
+        function()
+            c.check("list.title_plain", not tostring(title()):find("Offline", 1, true), title())
+            offline = simulate_offline()
+            b:onMenuSelect(find_item(b, "Mock Offline Shelf"))
+        end,
+        function(advance)
+            local stats = cond()
+            c.check("wifi_off.shows_the_copy", #b.item_table == 6, #b.item_table)
+            c.check("wifi_off.title_says_offline", title() == "Mock Offline Shelf (Offline)", title())
+            c.check("wifi_off.no_wifi_prompt", offline.callback == nil)
+            c.check("wifi_off.no_request", stats.GET == 2 and stats["GET 304"] == nil,
+                tostring(stats.GET) .. "/" .. tostring(stats["GET 304"]))
+            UIManager:scheduleIn(1, function()
+                shot("offline")
+                b:onReturn()
+                advance()
+            end)
+            return "async"
+        end,
+        function()
+            b:onMenuSelect(find_item(b, "Mock Never Opened"))
+        end,
+        function()
+            c.check("no_copy.asks_for_wifi", offline.callback ~= nil)
+            c.check("no_copy.stays_on_the_list", find_item(b, "Mock Never Opened") ~= nil)
+            offline.restore()
+            local connected = offline.callback
+            offline.callback = nil
+            if connected then connected() end
+        end,
+        function()
+            -- the server grew both feeds by a book
+            c.check("no_copy.opens_once_connected", #b.item_table == 6 and title() == "Mock Never Opened",
+                tostring(#b.item_table) .. " " .. tostring(title()))
+            b:onReturn()
+        end,
+        function()
+            p.settings.feed_cache_saved_first = false
+            cond("down")
+            b:onMenuSelect(find_item(b, "Mock Offline Shelf"))
+        end,
         function()
             local stats = cond()
-            c.check("changed_feed_lists_the_feed", #b.item_table == first_items, #b.item_table)
-            c.check("changed_feed_fetched_again", stats.GET == 2 and stats["GET 304"] == 1 and stats.HEAD == nil,
-                tostring(stats.GET) .. "/" .. tostring(stats["GET 304"]))
-            -- a server that only dates its feeds
-            local FeedFetcher = require("core.feed_fetcher")
-            local first = FeedFetcher.parseFeed(BASE .. "/opds/lmonly")
-            local second = FeedFetcher.parseFeed(BASE .. "/opds/lmonly")
-            stats = cond()
-            c.check("dated_feed_parses_twice", first ~= nil and second ~= nil)
-            c.check("dated_feed_was_not_modified", stats["GET 304"] == 2, stats["GET 304"])
+            c.check("server_down.asked_the_server", (stats["GET 503"] or 0) >= 1, stats["GET 503"])
+            c.check("server_down.shows_the_copy", #b.item_table == 6, #b.item_table)
+            c.check("server_down.title_says_offline", title() == "Mock Offline Shelf (Offline)", title())
+            cond("up")
+            p.settings.feed_cache_saved_first = nil
+            b:onReturn()
+        end,
+        function()
+            local keep = find_menu_entry(p, { "Settings", "Catalogs", "Offline copies",
+                "Keep offline copies of catalog pages" })
+            c.check("off.has_a_menu_entry", keep ~= nil)
+            if keep then keep.callback() end
+            c.check("off.removes_the_copies", FeedCache.stats().count == 0, FeedCache.stats().count)
+            b:onMenuSelect(find_item(b, "Mock Offline Shelf"))
+        end,
+        function()
+            c.check("off.lists_the_feed", #b.item_table == 6, #b.item_table)
+            c.check("off.keeps_no_copy", FeedCache.stats().count == 0, FeedCache.stats().count)
+            p:saveSetting("feed_cache_enabled", true)
             close_browser(p)
             remove_server(p, server)
+            remove_server(p, other)
+            FeedCache.clear()
             c.finish()
         end,
     }
@@ -6288,6 +6448,7 @@ local EXTRA = {
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },
     { name = "condget", steps = condget_steps },
+    { name = "offline", steps = offline_steps },
     { name = "catalogprofile", steps = catalogprofile_steps, explicit = true },
     { name = "catalogloading", steps = catalogloading_steps },
     { name = "streamloading", steps = streamloading_steps },
