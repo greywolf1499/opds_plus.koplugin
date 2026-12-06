@@ -626,6 +626,47 @@ describe("CatalogManager", function()
 			assert.same(headers, RequestHeaders.forUrl(servers, "https://moved.example/opds/feed"))
 			assert.is_nil(RequestHeaders.forUrl(servers, "http://b.example/opds/feed"))
 		end)
+
+		describe("for Search all catalogs", function()
+			before_each(function()
+				b.federated_search = false
+				b.search_template = "http://b.example/opds/search?q=%s"
+				b.search_checked = 1000
+			end)
+
+			it("keeps a catalog left out, and the search found while the address and sign-in stay the same", function()
+				CatalogManager.editCatalogFromInput(servers, menu,
+					dialogFields({ "B renamed", "http://b.example/opds", "old", "oldpw" }), menu[3])
+
+				assert.is_false(servers[2].federated_search)
+				assert.equals("http://b.example/opds/search?q=%s", servers[2].search_template)
+				assert.equals(1000, servers[2].search_checked)
+			end)
+
+			local changes = {
+				{ "address", { "B", "https://moved.example/opds", "old", "oldpw" } },
+				{ "user name", { "B", "http://b.example/opds", "other", "oldpw" } },
+				{ "password", { "B", "http://b.example/opds", "old", "newpw" } },
+			}
+			for _, case in ipairs(changes) do
+				it("looks for the search again when the " .. case[1] .. " changes, but keeps it left out", function()
+					CatalogManager.editCatalogFromInput(servers, menu, dialogFields(case[2]), menu[3])
+
+					assert.is_false(servers[2].federated_search)
+					assert.is_nil(servers[2].search_template)
+					assert.is_nil(servers[2].search_checked)
+				end)
+			end
+
+			it("keeps a catalog with no search found as having none", function()
+				b.search_template = false
+
+				CatalogManager.editCatalogFromInput(servers, menu,
+					dialogFields({ "B", "http://b.example/opds", "old", "oldpw" }), menu[3])
+
+				assert.is_false(servers[2].search_template)
+			end)
+		end)
 	end)
 
 	describe("deleteCatalog", function()

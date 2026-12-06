@@ -367,6 +367,51 @@ describe("SettingsMenu", function()
 		end)
 	end)
 
+	describe("search all catalogs", function()
+		local SEARCH_ALL = { "Settings", "Catalogs", "Search all catalogs" }
+		local flushed
+
+		before_each(function()
+			plugin.servers = {
+				{ title = "Library", url = "https://library.example/opds" },
+				{ title = "Comics", url = "https://comics.example/opds", federated_search = false },
+			}
+			flushed = 0
+			plugin.opds_settings.flush = function() flushed = flushed + 1 end
+			build()
+		end)
+
+		it("has a checkbox for each catalog, ticked unless the catalog is left out", function()
+			local list = children(find(SEARCH_ALL))
+
+			assert.same({ "Library", "Comics" }, { label(list[1]), label(list[2]) })
+			assert.is_true(list[1].checked_func())
+			assert.is_false(list[2].checked_func())
+		end)
+
+		it("leaves a catalog out or puts it back, and saves that", function()
+			local list = children(find(SEARCH_ALL))
+
+			list[1].callback()
+			list[2].callback()
+
+			assert.is_false(plugin.servers[1].federated_search)
+			assert.is_nil(plugin.servers[2].federated_search)
+			assert.is_false(list[1].checked_func())
+			assert.is_true(list[2].checked_func())
+			assert.equals(2, flushed)
+		end)
+
+		it("says so when there is no catalog", function()
+			plugin.servers = {}
+			local list = children(find(SEARCH_ALL))
+
+			assert.equals(1, #list)
+			assert.equals("No catalogs yet.", label(list[1]))
+			assert.is_false(list[1].enabled)
+		end)
+	end)
+
 	it("switches the display mode with radio items", function()
 		local display = find({ "Settings", "Appearance", "Display mode*" })
 		local list, grid = children(display)[1], children(display)[2]

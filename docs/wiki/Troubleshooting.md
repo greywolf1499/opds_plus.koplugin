@@ -34,6 +34,17 @@ own headers. Add them in the catalog's **Edit** dialog under **Headers**: see
   catalog redirects to another server that has custom headers of its own.
 - **Free the space**: **Settings → Catalogs → Offline copies → Clear offline copies**, or lower **Size limit**.
 
+## Search all catalogs
+
+- **A catalog shows no search**: its start page offers no OpenSearch description or OPDS 2.0 search link. If you
+  know its search address, add it as a catalog of its own with `%s` where the words go, such as
+  `https://example.com/opds/search?q=%s`. A catalog that gets a search later is found within a week; changing its
+  address or login looks again at once.
+- **sign-in failed**: the server refused the catalog's login. Check it in the catalog's **Edit** dialog.
+- **failed**: tap the entry for the server's message, or open the catalog itself to see what goes wrong.
+- **50+**: the list keeps the first 50 books of each catalog. Tap the entry to read that catalog's search in full.
+- **A catalog is missing from the list**: it is unticked in **Settings → Catalogs → Search all catalogs**.
+
 ## Covers
 
 - **No covers at all**: some catalogs don't provide cover images. If a catalog that has covers shows none, turn

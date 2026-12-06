@@ -91,6 +91,21 @@ describe("the catalog menus", function()
 		end)
 	end
 
+	describe("buildOPDSMenu", function()
+		local SEARCH_ALL = "\u{f002} Search all catalogs…"
+
+		it("offers to search all catalogs first", function()
+			browser.searchAllCatalogs = function() called[#called + 1] = "search all" end
+			local dialog = MenuBuilder.buildOPDSMenu(browser)
+
+			assert.same({ SEARCH_ALL, "", "Add catalog" }, { texts(dialog)[1], texts(dialog)[2], texts(dialog)[3] })
+			ui:press(dialog, SEARCH_ALL)
+
+			assert.same({ "search all" }, called)
+			assert.same({ dialog }, ui.closed)
+		end)
+	end)
+
 	describe("the catalog dialog", function()
 		local KEEP = "Keep offline copies"
 		local saved, typed

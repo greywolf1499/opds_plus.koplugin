@@ -27,6 +27,7 @@
 - **Download Many Books at Once**: Download every book of a catalog page, or tick the ones you want, in the format you pick, skipping the books already on the device
 - **Offline Copies**: Catalog pages you open are kept on the device, so they open at once next time, are checked with the server in the background, and can be browsed with Wi-Fi off or the server down
 - **Pinned Feeds**: Pin a feed found inside a catalog, such as a shelf, a series or Komga's Keep Reading, to the top of the list of catalogs and open it with one tap, logged in as its catalog
+- **Search All Catalogs**: Search every catalog at once from the list of catalogs, and see what each one found, with each catalog's own login
 - **Series and Authors**: Every author of a book is listed. When the catalog provides it, the series and the book's number in it, such as ❖ Dune Chronicles #2, show in List View and in the Book Info Dialog (read from Calibre and Calibre-Web style descriptions, `dc:series` elements and Grimmory feeds)
 - **Sync Gesture Actions**: Trigger sync-related actions directly from configured gestures
 - **Keyboard and D-pad Navigation**: Browse catalogs on devices with hardware keys, without the touchscreen
@@ -224,6 +225,7 @@ settings in a row.
 #### Catalogs
 - **Default catalog** (new in 1.3.0): Choose the catalog you use most and it opens as soon as you open **OPDS Plus Catalog → Browse catalogs** (or its gesture), so you don't have to tap it every time. Press Back to return to the list of catalogs and pick another one. Choose **None** to always start from the list.
 - **Pinned feeds** (new in 1.7.0): the feeds pinned to the list of catalogs, each with the name of its catalog. Tap one to rename, move or unpin it. To pin a feed, long-press it inside a catalog, or open it and tap **Pin to catalog list** in the menu at the top left. A pin opens with the username, password and headers of its catalog, and is marked **catalog removed** once that catalog is deleted.
+- **Search all catalogs** (new in 1.7.0): the catalogs that **Search all catalogs…** searches, each with a checkbox. All are included by default; untick one to leave it out.
 - **Offline copies** (new in 1.7.0): catalog pages you open are kept on the device, in `<KOReader data dir>/cache/opds_plus/feeds`.
   - **Keep offline copies of catalog pages**: enabled by default. Turning it off removes the copies.
   - **Show saved pages first**: enabled by default. A page with a copy shows at once, and OPDS Plus asks the server in the background whether it changed (one request, which the server answers with "not modified" when it tags or dates its pages). A page that changed is redrawn once, in place, if you are still on its first page with nothing else open. Turned off, pages come from the server first and the copy only stands in when the server does not answer. Android always works that way.
@@ -343,6 +345,16 @@ This is not a limit on KOReader's total RAM use.
 
 Inside a catalog, the same menu's **Add catalog** saves the page you are on as a catalog of its own, and **Pin to catalog list** lists it above your catalogs instead, using the login of the catalog it belongs to (see [Pinned feeds](#catalogs)).
 
+#### Search All Catalogs (New in 1.7.0)
+
+The menu at the top left of the list of catalogs starts with **Search all catalogs…**. Enter the terms (an author, a title) and tap **Search**: OPDS Plus searches each catalog in turn, with that catalog's username, password and headers, and lists one entry per catalog with what it found.
+
+- A number is the count of books found, **50+** when there are more. Catalogs that found books come first.
+- **0**, **no search**, **sign-in failed** and **failed** say why a catalog has nothing to show; tap the entry for the details.
+- Tap a catalog's entry for its results. They work like any page of that catalog: book details, downloads and further pages. Back returns to the list, and its menu searches again.
+- A catalog's search is the one its start page offers (OpenSearch, or an OPDS 2.0 `{?query}` link), or its own address when that has `%s` in it. OPDS Plus remembers it for a week, so later searches go straight to it. Search terms and results are not saved.
+- Tap the message on screen to stop searching. **Settings → Catalogs → Search all catalogs** chooses which catalogs take part.
+
 #### Custom HTTP Headers (New in 1.3.0)
 
 Some servers only answer requests that carry extra headers. A Calibre-Web, COPS or Kavita server behind Cloudflare Access (Zero Trust), for example, expects `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
@@ -418,6 +430,7 @@ opds_plus.koplugin/
 │   ├── cover_loader.lua
 │   ├── cover_memory.lua
 │   ├── feed_cache.lua
+│   ├── federated_search.lua
 │   ├── http_client.lua
 │   ├── image_loader.lua
 │   ├── kavita.lua
@@ -430,6 +443,7 @@ opds_plus.koplugin/
 │   ├── batch_download.lua
 │   ├── browser.lua
 │   ├── feed_copies.lua
+│   ├── search_all.lua
 │   ├── utils.lua
 │   ├── dialogs/
 │   │   ├── book_info_dialog.lua
@@ -466,7 +480,7 @@ The release archive holds exactly these files, plus `README.md`, `CHANGELOG.md` 
 Settings are stored in: `<KOReader data dir>/settings/opdsplus.lua`
 
 This file contains:
-- Catalog list, including each catalog's custom HTTP headers
+- Catalog list, including each catalog's custom HTTP headers and the search address found for **Search all catalogs**
 - Pinned feeds (their name, address and catalog, without credentials)
 - Download history
 - Display preferences

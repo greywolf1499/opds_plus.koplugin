@@ -219,6 +219,36 @@ local function pinnedFeedsItem(plugin)
 	}
 end
 
+-- The catalogs searched by "Search all catalogs" on the catalog list: all, unless one is left out here
+local function searchAllItem(plugin)
+	return {
+		text = _("Search all catalogs"),
+		sub_item_table_func = function()
+			local list = {}
+			for index, server in ipairs(plugin.servers or {}) do
+				list[index] = {
+					text = server.title or server.url or "",
+					checked_func = function()
+						return server.federated_search ~= false
+					end,
+					callback = function()
+						if server.federated_search == false then
+							server.federated_search = nil
+						else
+							server.federated_search = false
+						end
+						plugin.opds_settings:flush()
+					end,
+				}
+			end
+			if #list == 0 then
+				list[1] = { text = _("No catalogs yet."), enabled = false }
+			end
+			return list
+		end,
+	}
+end
+
 local function catalogsGroup(plugin)
 	return {
 		text = _("Catalogs"),
@@ -233,6 +263,7 @@ local function catalogsGroup(plugin)
 				end,
 			},
 			pinnedFeedsItem(plugin),
+			searchAllItem(plugin),
 			offlineCopiesItem(plugin),
 		},
 	}

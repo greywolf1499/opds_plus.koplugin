@@ -240,6 +240,8 @@ function FeedFetcher.fetchFeed(item_url, headers_only, username, password, cache
 	reportError({
 		text = text,
 		icon = icon,
+		-- Lets Search all catalogs tell a refused login (401, 403) from other failures
+		http_status = type(code) == "number" and code or nil,
 	}, state)
 	logger.dbg(string.format("OPDS: Failed to fetch catalog `%s`: %s", item_url, text))
 

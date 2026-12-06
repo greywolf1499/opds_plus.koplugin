@@ -63,15 +63,19 @@ function NavigationHandler.updateCatalog(item_url, browser, paths_updated)
 	return NavigationHandler.applyCatalog(menu_table, facets, search, item_url, browser, paths_updated)
 end
 
-function NavigationHandler.applyCatalog(menu_table, facets, search, item_url, browser, paths_updated)
+-- @param path_fields table|nil Fields for the paths entry added (search = true), set before more pages are
+-- fetched to fill the screen
+function NavigationHandler.applyCatalog(menu_table, facets, search, item_url, browser, paths_updated, path_fields)
 	if #menu_table > 0 or facets or search then
 		browser.facet_groups = facets
 		browser.search_url = search
 		if not paths_updated then
-			table.insert(browser.paths, {
+			local path = {
 				url   = item_url,
 				title = browser.catalog_title,
-			})
+			}
+			for name, value in pairs(path_fields or {}) do path[name] = value end
+			table.insert(browser.paths, path)
 		end
 		browser:switchItemTable(browser.catalog_title, menu_table)
 

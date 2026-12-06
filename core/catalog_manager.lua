@@ -105,6 +105,14 @@ function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, 
 		if old_server.url == new_server.url then
 			new_server.last_download = old_server.last_download
 		end
+		-- Search all catalogs: whether it is left out stays; the search found holds for the same address
+		-- and sign-in only
+		new_server.federated_search = old_server.federated_search
+		if old_server.url == new_server.url and old_server.username == new_server.username
+			and old_server.password == new_server.password then
+			new_server.search_template = old_server.search_template
+			new_server.search_checked = old_server.search_checked
+		end
 	else
 		-- Adding new catalog: catalogs come last in the root list
 		server_idx = #servers + 1
