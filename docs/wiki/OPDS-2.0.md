@@ -24,6 +24,8 @@ Calibre-Web, Calibre-Web-Automated, Kavita, COPS and the default catalogs send O
   stays short. Search results that come only in such groups, as Komga sends them, are listed straight away.
 - **Books** show their authors, series and number in it, cover, description, publisher, publication date and
   language when the catalog provides them. Every downloadable format is offered: EPUB, PDF, CBZ, CBR and so on.
+- **Comics** that link a DiViNa manifest (`application/divina+json`) and give their number of pages, as Komga's
+  do, can also be streamed page by page (from 1.7.0). See [Komga](Komga#streaming-comics-from-the-opds-20-catalog).
 - **Paging**: the next page is fetched as you scroll or tap the next page button, until the end of the feed.
 - **Facets** (filters such as genre or read status) are in the menu at the top left, with their counts, and the
   active one is ticked.

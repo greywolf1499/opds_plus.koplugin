@@ -113,8 +113,38 @@ describe("SettingsMenu", function()
 			labels[#labels + 1] = label(item)
 		end
 		local about = table.remove(labels)
-		assert.same({ "Catalogs", "Appearance", "Covers", "Downloads", "Updates", "Developer" }, labels)
+		assert.same({ "Catalogs", "Appearance", "Covers", "Downloads", "Page streaming", "Updates", "Developer" }, labels)
 		assert.truthy(about:find("^About OPDS Plus v"))
+	end)
+
+	it("loads stream pages ahead, two by default, and on other servers only once allowed", function()
+		local function ahead()
+			return find({ "Settings", "Page streaming", "Pages loaded ahead*" })
+		end
+		local other = find({ "Settings", "Page streaming", "Load pages ahead on other servers" })
+		assert.equals("Pages loaded ahead: 2", label(ahead()))
+		local choices, texts = children(ahead()), {}
+		for index, choice in ipairs(choices) do
+			texts[index] = label(choice)
+			assert.is_true(choice.radio)
+			assert.equals(index == 3, choice.checked_func())
+		end
+		assert.same({ "Off", "1 page", "2 pages", "3 pages" }, texts)
+		assert.is_false(other.checked_func())
+		assert.is_true(other.enabled_func())
+
+		other.callback()
+		assert.is_true(plugin.settings.stream_prefetch_any)
+		assert.matches("mark a page as read", ui:last().text)
+
+		choices[1].callback()
+		assert.equals(0, plugin.settings.stream_prefetch_pages)
+		assert.equals("Pages loaded ahead: off", label(ahead()))
+		assert.is_true(choices[1].checked_func())
+		assert.is_false(choices[3].checked_func())
+		assert.is_false(other.enabled_func())
+		choices[4].callback()
+		assert.equals("Pages loaded ahead: 3", label(ahead()))
 	end)
 
 	it("has no empty group, no item without an action and no repeated label within a group", function()

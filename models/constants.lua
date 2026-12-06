@@ -134,6 +134,17 @@ local Constants = {
 		REVALIDATE_TIMEOUT = 60,
 	},
 
+	-- Page streams: pages fetched ahead of the reader (services/stream_prefetch.lua) and DiViNa page lists
+	STREAM_PREFETCH = {
+		DEFAULT_PAGES = 2,
+		MAX_PAGES = 3,
+		-- Raw page bytes kept for one open stream; a larger page is shown but not kept
+		MAX_BYTES = 12 * 1024 * 1024,
+		MAX_PAGE_BYTES = 4 * 1024 * 1024,
+		MAX_MANIFEST_BYTES = 4 * 1024 * 1024,
+		MAX_MANIFEST_PAGES = 5000,
+	},
+
 	-- UI Icons
 	ICONS = {
 		MENU = "appbar.menu",

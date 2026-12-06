@@ -5742,6 +5742,201 @@ local function streamloading_steps()
     return steps
 end
 
+-- Reading a page stream ahead: once a page is shown, real background workers fetch the next pages of a Komga
+-- stream and of a DiViNa manifest, one at a time. A page read ahead is shown without asking the server again,
+-- a page being read ahead is waited for rather than asked twice, and only the page shown counts as read.
+local function streamahead_steps()
+    local c = checker("streamahead")
+    local PSE = require("services.kavita")
+    local p, b, viewer, first_fork
+    local saved = {}
+    local function cond(action)
+        local http = require("socket.http")
+        http.TIMEOUT = 5
+        local body = http.request(BASE .. "/__cond" .. (action and ("/" .. action) or ""))
+        return require("rapidjson").decode(body or "{}") or {}
+    end
+    local function komga(book, index) return "page /komga/opds/v1.2/books/" .. book .. "/pages/" .. index end
+    local function divina(page) return "page /komga/opds/v2/books/D1/pages/" .. page end
+    local function hits(stats, key) return stats[key] or 0 end
+    local function position()
+        local records = p.settings.stream_progress or {}
+        local key = next(records)
+        return key and records[key].page
+    end
+    local function open(book, href)
+        if PSE._viewer then UIManager:close(PSE._viewer) end
+        p.settings.stream_progress = nil
+        viewer = PSE:openBook(b, { id = "urn:fixture:" .. book }, { href = href, count = 10 })
+    end
+    -- Waits until `ready`, then gives late workers `settle` seconds to ask for anything else
+    local function expect(label, ready, settle, verify, advance)
+        wait_for(ready, 15, function(done)
+            c.check(label, done)
+            UIManager:scheduleIn(settle, function()
+                verify(cond())
+                advance()
+            end)
+        end)
+        return "async"
+    end
+    return {
+        function()
+            current = "streamahead"
+            mark("streamahead")
+            p, b = plugin(), open_browser()
+            close_window_with_text("rendered in color")
+            close_window_with_text("cache database")
+            for _, key in ipairs({ "stream_progress", "stream_prefetch_pages", "stream_prefetch_any" }) do
+                saved[key] = p.settings[key]
+            end
+            c.check("defaults_two_pages_known_servers_only",
+                p.settings.stream_prefetch_pages == 2 and p.settings.stream_prefetch_any == false)
+            b.root_catalog_url = BASE .. "/komga/opds/v1.2/catalog"
+            b.root_catalog_stream_sync = nil
+            cond("reset")
+            watch_forks(true)
+            first_fork = #fork_pids + 1
+        end,
+        function(advance)
+            open("K1", BASE .. "/komga/opds/v1.2/books/K1/pages/{pageNumber}")
+            return expect("komga.reads_two_pages_ahead", function()
+                local stats = cond()
+                return position() == 1 and hits(stats, komga("K1", 1)) == 1 and hits(stats, komga("K1", 2)) == 1
+            end, 1.5, function(stats)
+                c.check("komga.first_page_asked_once", hits(stats, komga("K1", 0)) == 1, hits(stats, komga("K1", 0)))
+                c.check("komga.stops_two_pages_ahead", hits(stats, komga("K1", 3)) == 0)
+                c.check("komga.progress_is_the_page_shown", position() == 1, position())
+            end, advance)
+        end,
+        function(advance)
+            local forks = #fork_pids
+            viewer:onShowNextImage()
+            c.check("komga.page_read_ahead_shown_at_once", viewer._images_list_cur == 2 and not viewer._page_job)
+            c.check("komga.page_read_ahead_needs_no_worker", #fork_pids == forks, #fork_pids - forks)
+            return expect("komga.turn_reads_the_next_page_ahead", function()
+                return position() == 2 and hits(cond(), komga("K1", 3)) == 1
+            end, 1.5, function(stats)
+                c.check("komga.page_read_ahead_not_asked_again", hits(stats, komga("K1", 1)) == 1)
+                c.check("komga.pages_kept_are_not_asked_again", hits(stats, komga("K1", 2)) == 1
+                    and hits(stats, komga("K1", 4)) == 0)
+            end, advance)
+        end,
+        function(advance)
+            viewer:switchToImageNum(8)
+            return expect("komga.jump_reads_ahead_of_the_new_page", function()
+                local stats = cond()
+                return position() == 8 and hits(stats, komga("K1", 8)) == 1 and hits(stats, komga("K1", 9)) == 1
+            end, 1.5, function(stats)
+                local skipped = 0
+                for index = 4, 6 do skipped = skipped + hits(stats, komga("K1", index)) end
+                c.check("komga.pages_jumped_over_are_not_asked", skipped == 0, skipped)
+                c.check("komga.last_page_ends_reading_ahead", hits(stats, komga("K1", 10)) == 0)
+            end, advance)
+        end,
+        -- A page turned to while it is being read ahead is waited for, not asked for again
+        function(advance)
+            open("K2", BASE .. "/komga/opds/v1.2/books/K2/pages/{pageNumber}?delay=2")
+            wait_for(function() return position() == 1 end, 15, function(done)
+                c.check("slow.first_page_shown", done)
+                -- reading ahead starts on the tick after the paint, and the page takes two seconds
+                UIManager:scheduleIn(0.3, function()
+                    local forks = #fork_pids
+                    viewer:onShowNextImage()
+                    c.check("slow.waits_for_the_page_read_ahead", not viewer._page_job and #fork_pids == forks
+                        and viewer._images_list_cur == 1, #fork_pids - forks)
+                    expect("slow.page_read_ahead_is_shown", function() return position() == 2 end, 0.5,
+                        function(stats)
+                            c.check("slow.page_asked_once", hits(stats, komga("K2", 1)) == 1,
+                                hits(stats, komga("K2", 1)))
+                        end, advance)
+                end)
+            end)
+            return "async"
+        end,
+        -- A jump while reading ahead stops the worker; the page asked for comes first
+        function(advance)
+            viewer:switchToImageNum(6)
+            return expect("slow.jump_shows_the_page_asked_for", function() return position() == 6 end, 0,
+                function() end, advance)
+        end,
+        function(advance)
+            UIManager:close(viewer)
+            p.settings.stream_progress = nil
+            PSE:openBook(b, { id = "urn:fixture:divina" }, {
+                href = BASE .. "/komga/opds/v2/books/D1/manifest", type = "application/divina+json",
+                manifest = true, count = 6,
+            })
+            return expect("divina.reads_the_reading_order_ahead", function()
+                local stats = cond()
+                return PSE._viewer and position() == 1 and hits(stats, divina(2)) == 1 and hits(stats, divina(3)) == 1
+            end, 1.5, function(stats)
+                viewer = PSE._viewer
+                c.check("divina.manifest_asked_once", hits(stats, "manifest /komga/opds/v2/books/D1/manifest") == 1)
+                c.check("divina.pages_are_the_images_only", viewer.images_list_nb == 6, viewer.images_list_nb)
+                c.check("divina.first_page_asked_once", hits(stats, divina(1)) == 1)
+                c.check("divina.stops_two_pages_ahead", hits(stats, divina(4)) == 0)
+                c.check("divina.avif_page_from_its_png_alternate", hits(stats, divina(2)) == 1)
+            end, advance)
+        end,
+        function(advance)
+            viewer:onShowNextImage()
+            c.check("divina.page_read_ahead_shown_at_once", viewer._images_list_cur == 2 and not viewer._page_job)
+            viewer:switchToImageNum(6)
+            return expect("divina.last_page_shown", function() return position() == 6 end, 1, function(stats)
+                c.check("divina.page_read_ahead_not_asked_again", hits(stats, divina(2)) == 1)
+                c.check("divina.pages_jumped_over_are_not_asked", hits(stats, divina(5)) == 0)
+            end, advance)
+        end,
+        -- Turned off, nothing is read ahead
+        function(advance)
+            p.settings.stream_prefetch_pages = 0
+            open("K3", BASE .. "/komga/opds/v1.2/books/K3/pages/{pageNumber}")
+            return expect("off.page_shown", function() return position() == 1 end, 1.5, function(stats)
+                c.check("off.reads_nothing_ahead", hits(stats, komga("K3", 0)) == 1 and hits(stats, komga("K3", 1)) == 0)
+            end, advance)
+        end,
+        -- Other servers may count a page as read once it is asked for: read ahead only once allowed
+        function(advance)
+            p.settings.stream_prefetch_pages = 2
+            server_stats(true)
+            open("other", BASE .. "/cover/{pageNumber}.png")
+            return expect("other.page_shown", function() return position() == 1 end, 1.5, function()
+                local requests = server_stats().requests
+                c.check("other.reads_nothing_ahead_by_default", requests == 1, requests)
+            end, advance)
+        end,
+        function(advance)
+            p.settings.stream_prefetch_any = true
+            server_stats(true)
+            open("other-allowed", BASE .. "/cover/{pageNumber}.png")
+            return expect("other.allowed_reads_ahead", function()
+                return position() == 1 and server_stats().requests == 3
+            end, 1.5, function()
+                local requests = server_stats().requests
+                c.check("other.allowed_stops_two_pages_ahead", requests == 3, requests)
+            end, advance)
+        end,
+        function(advance)
+            UIManager:close(viewer)
+            wait_for(function() return alive_children(first_fork) == 0 end, 10, function(done)
+                c.check("all_workers_collected", done)
+                c.check("no_temporary_images", count_lua_tmp() == 0)
+                unwatch_forks()
+                for _, key in ipairs({ "stream_progress", "stream_prefetch_pages", "stream_prefetch_any" }) do
+                    p.settings[key] = saved[key]
+                end
+                p:saveSetting("stream_progress", saved.stream_progress)
+                cond("reset")
+                close_browser(p)
+                c.finish()
+                advance()
+            end)
+            return "async"
+        end,
+    }
+end
+
 -- Download subfolders: books go to folders named after their metadata, set for all catalogs in the settings
 -- dialog and for one catalog in its edit dialog, both in the real KOReader widgets.
 local function routing_steps()
@@ -6881,6 +7076,7 @@ local EXTRA = {
     { name = "catalogprofile", steps = catalogprofile_steps, explicit = true },
     { name = "catalogloading", steps = catalogloading_steps },
     { name = "streamloading", steps = streamloading_steps },
+    { name = "streamahead", steps = streamahead_steps },
     { name = "streamsync", steps = streamsync_steps },
     { name = "authentication", steps = authentication_steps },
     { name = "cwapaging", steps = cwapaging_steps, explicit = true },

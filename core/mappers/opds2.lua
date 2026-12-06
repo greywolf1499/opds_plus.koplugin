@@ -284,6 +284,29 @@ local function acquisitionsOf(links, build_href, context, language)
 	return acquisitions
 end
 
+local DIVINA_TYPE = "application/divina+json"
+
+-- A DiViNa manifest (Komga gives one for each comic), streamed page by page like an OPDS-PSE stream. Its
+-- reading order is loaded when the stream is opened; until then the page count is the publication's.
+local function divinaStreamOf(links, build_href, metadata, language)
+	local count = type(metadata.numberOfPages) == "number" and CatalogUtils.pageNumber(metadata.numberOfPages)
+	if not count then
+		return nil
+	end
+	for __, link in ipairs(list(links)) do
+		if isLink(link) and not isTemplated(link) and type(link.type) == "string"
+			and link.type:lower():match("^%s*([^;%s]+)") == DIVINA_TYPE then
+			return {
+				type = DIVINA_TYPE,
+				href = build_href(link.href),
+				title = localized(link.title, language),
+				count = count,
+				manifest = true,
+			}
+		end
+	end
+end
+
 local function setCover(item, context, title, debug_callback)
 	local is_book = #item.acquisitions > 0
 	local show_cover = is_book or (item.url ~= nil and context.navigation_thumbnails)
@@ -307,6 +330,10 @@ local function publicationItem(publication, build_href, context, language, debug
 	end
 	local metadata = type(publication.metadata) == "table" and publication.metadata or {}
 	local item = { acquisitions = acquisitionsOf(publication.links, build_href, context, language) }
+	local stream = divinaStreamOf(publication.links, build_href, metadata, language)
+	if stream then
+		table.insert(item.acquisitions, stream)
+	end
 
 	local title = localized(metadata.title, language) or _(Constants.DEFAULT_TITLE)
 	local author = authorOf(metadata, language)

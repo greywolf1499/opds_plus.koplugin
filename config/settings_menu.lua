@@ -1,6 +1,7 @@
 local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 local _ = require("gettext")
+local N_ = _.ngettext
 local T = require("ffi/util").template
 local CatalogManager = require("core.catalog_manager")
 local Constants = require("models.constants")
@@ -567,6 +568,53 @@ local function downloadsGroup(plugin)
 	}
 end
 
+local function pageStreamingGroup(plugin)
+	local LIMITS = Constants.STREAM_PREFETCH
+	local function pagesAhead()
+		local value = plugin:getSetting("stream_prefetch_pages")
+		if type(value) ~= "number" or value ~= value then
+			return LIMITS.DEFAULT_PAGES
+		end
+		return math.max(0, math.min(LIMITS.MAX_PAGES, math.floor(value)))
+	end
+	local choices = {}
+	for pages = 0, LIMITS.MAX_PAGES do
+		choices[#choices + 1] = {
+			text = pages == 0 and _("Off") or T(N_("1 page", "%1 pages", pages), pages),
+			radio = true,
+			checked_func = function()
+				return pagesAhead() == pages
+			end,
+			callback = function()
+				plugin:saveSetting("stream_prefetch_pages", pages)
+			end,
+		}
+	end
+	return {
+		text = _("Page streaming"),
+		separator = true,
+		sub_item_table = {
+			{
+				text_func = function()
+					local pages = pagesAhead()
+					return T(_("Pages loaded ahead: %1"), pages == 0 and _("off") or pages)
+				end,
+				sub_item_table = choices,
+			},
+			toggleItem(plugin, {
+				key = "stream_prefetch_any",
+				text = _("Load pages ahead on other servers"),
+				enabled_func = function()
+					return pagesAhead() > 0
+				end,
+				timeout = 6,
+				on_text = _("Pages will be loaded ahead on every server. Some servers mark a page as read as soon as it is loaded, which can move your reading progress there."),
+				off_text = _("Pages will be loaded ahead only from Kavita and Komga, and for DiViNa comics."),
+			}),
+		},
+	}
+end
+
 local function updatesGroup(plugin)
 	return {
 		text = _("Updates"),
@@ -664,6 +712,7 @@ function SettingsMenu.create(plugin)
 				appearanceGroup(plugin),
 				coversGroup(plugin),
 				downloadsGroup(plugin),
+				pageStreamingGroup(plugin),
 				updatesGroup(plugin),
 				developerGroup(plugin),
 				aboutItem(plugin),

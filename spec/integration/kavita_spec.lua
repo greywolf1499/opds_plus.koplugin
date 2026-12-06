@@ -117,7 +117,7 @@ describe("Kavita page streaming", function()
 				writes[#writes + 1] = remote_page
 				return { body = "true" }
 			end)
-			for _, page in ipairs({ 0, 2, 4, 19 }) do
+			for page = 0, 19 do
 				http:on(page_url(page), { body = "PAGE" })
 			end
 		end)
@@ -128,6 +128,10 @@ describe("Kavita page streaming", function()
 			viewer:paintTo()
 			ui:run_scheduled()
 			assert.same({}, writes)
+			-- Pages 4 and 5 were read ahead, and reading them wrote nothing
+			local read_ahead = {}
+			for _, request in ipairs(http.requests) do read_ahead[request.url] = true end
+			assert.is_true(read_ahead[page_url(3)] and read_ahead[page_url(4)])
 			viewer:switchToImageNum(5)
 			ui:run_scheduled()
 			assert.same({}, writes)
@@ -781,6 +785,344 @@ describe("Kavita page streaming", function()
 				assert.matches("Background page loading is unavailable", ui:last().text)
 				assert.same({}, http.requests)
 				assert.is_nil(OPDSPSE._viewer)
+			end)
+		end)
+	end)
+
+	describe("reading ahead", function()
+		local KOMGA = "https://komga.example.org"
+		local KOMGA_STREAM = KOMGA .. "/opds/v1.2/books/0B1/pages/{pageNumber}"
+		local MANIFEST = KOMGA .. "/opds/v2/books/0B1/manifest"
+		local browser, item, acquisition, jobs
+
+		local function komga_page(page)
+			return KOMGA .. "/opds/v1.2/books/0B1/pages/" .. (page - 1)
+		end
+
+		-- Like StreamLoader: the request runs when the spec says so, a failed one arrives as nil, "failed"
+		local function complete(index, reason)
+			local job = jobs[index]
+			job.done = true
+			if reason then return job.callback(nil, reason) end
+			local packet = job.request()
+			if type(packet) ~= "table" or packet.error then return job.callback(nil, "failed") end
+			job.callback(packet)
+		end
+
+		local function urls()
+			local list = {}
+			for index, request in ipairs(http.requests) do list[index] = request.url end
+			return list
+		end
+
+		local function saved_page()
+			local __, saved = next(browser.settings.stream_progress or {})
+			return saved and saved.page
+		end
+
+		-- The first page shown and painted, and the tick after it run
+		local function open_on_first_page()
+			local first = #jobs + 1
+			OPDSPSE:openBook(browser, item, acquisition)
+			complete(first)
+			viewer:paintTo()
+			ui:run_scheduled()
+		end
+
+		before_each(function()
+			jobs = {}
+			local loader = require("services.stream_loader")
+			---@diagnostic disable-next-line: duplicate-set-field
+			loader.start = function(request, callback, options)
+				local job = { request = request, callback = callback, background = options ~= nil and options.background == true }
+				function job:cancel() self.cancelled = true end
+				jobs[#jobs + 1] = job
+				return job
+			end
+			browser = {
+				settings = {}, root_catalog_url = KOMGA .. "/opds/v1.2/catalog",
+				_manager = { saveSetting = function() end },
+			}
+			item = { id = "urn:komga:0B1" }
+			acquisition = { href = KOMGA_STREAM, count = 10 }
+			for page = 1, 10 do
+				http:on(komga_page(page), { body = "P" .. page })
+			end
+		end)
+
+		it("fetches the next two pages one at a time once a page is shown, without recording them", function()
+			OPDSPSE:openBook(browser, item, acquisition)
+			complete(1)
+			viewer:paintTo()
+			assert.equals(1, #jobs)
+			ui:run_scheduled()
+			assert.equals(2, #jobs)
+			assert.is_true(jobs[2].background)
+			complete(2)
+			assert.equals(2, #jobs)
+			ui:run_scheduled()
+			assert.equals(3, #jobs)
+			assert.is_true(jobs[3].background)
+			complete(3)
+			ui:run_scheduled()
+			assert.equals(3, #jobs)
+			assert.same({ komga_page(1), komga_page(2), komga_page(3) }, urls())
+			assert.equals(1, saved_page())
+			assert.equals("P1", viewer.image.page)
+		end)
+
+		it("shows a page read ahead without fetching it again, and records it once painted", function()
+			open_on_first_page()
+			complete(2)
+			ui:run_scheduled()
+			viewer:switchToImageNum(2)
+			assert.equals("P2", viewer.image.page)
+			assert.equals(2, viewer._images_list_cur)
+			assert.equals(3, #jobs)
+			assert.is_falsy(jobs[3].cancelled)
+			assert.equals(1, saved_page())
+			viewer:paintTo()
+			assert.equals(2, saved_page())
+			complete(3)
+			ui:run_scheduled()
+			assert.equals(4, #jobs)
+			complete(4)
+			assert.same({ komga_page(1), komga_page(2), komga_page(3), komga_page(4) }, urls())
+		end)
+
+		it("takes over a page being read ahead instead of asking for it twice", function()
+			open_on_first_page()
+			viewer:switchToImageNum(2)
+			assert.equals(2, #jobs)
+			assert.is_falsy(jobs[2].cancelled)
+			assert.equals("P1", viewer.image.page)
+			viewer:switchToImageNum(2)
+			assert.equals(2, #jobs)
+			complete(2)
+			assert.equals("P2", viewer.image.page)
+			assert.equals(2, viewer._images_list_cur)
+			viewer:paintTo()
+			assert.equals(2, saved_page())
+			assert.same({ komga_page(1), komga_page(2) }, urls())
+		end)
+
+		it("fetches every page once when three pages ahead fill the memory kept", function()
+			local limits = require("models.constants").STREAM_PREFETCH
+			local max_bytes, max_page_bytes = limits.MAX_BYTES, limits.MAX_PAGE_BYTES
+			finally(function() limits.MAX_BYTES, limits.MAX_PAGE_BYTES = max_bytes, max_page_bytes end)
+			-- Three pages fit, out of the five worth keeping: the page before, the page shown and three ahead
+			limits.MAX_BYTES, limits.MAX_PAGE_BYTES = 12, 4
+			browser.settings.stream_prefetch_pages = 3
+			http.routes = {}
+			for page = 1, 10 do
+				http:on(komga_page(page), { body = string.format("P%03d", page) })
+			end
+			local function settle()
+				local index = 1
+				while jobs[index] do
+					if not jobs[index].done and not jobs[index].cancelled then
+						complete(index)
+						ui:run_scheduled()
+					end
+					index = index + 1
+				end
+			end
+			open_on_first_page()
+			settle()
+			for page = 2, 7 do
+				local started = #jobs
+				viewer:switchToImageNum(page)
+				assert.equals(string.format("P%03d", page), viewer.image.page)
+				assert.equals(started, #jobs)
+				viewer:paintTo()
+				ui:run_scheduled()
+				settle()
+			end
+			local fetched = {}
+			for __, request_url in ipairs(urls()) do
+				assert.is_nil(fetched[request_url], request_url .. " fetched twice")
+				fetched[request_url] = true
+			end
+			assert.equals(10, #urls())
+		end)
+
+		it("asks again in the foreground for a page taken over from reading ahead that failed", function()
+			http.routes = {}
+			http:on(komga_page(1), { body = "P1" })
+			open_on_first_page()
+			viewer:switchToImageNum(2)
+			complete(2)
+			assert.equals(3, #jobs)
+			assert.is_false(jobs[3].background)
+			complete(3)
+			ui:run_scheduled()
+			assert.matches("Could not load this page", ui:last().text)
+			assert.equals("P1", viewer.image.page)
+			assert.equals(3, #jobs)
+		end)
+
+		it("stops reading ahead for a page jumped to, and on suspend and close", function()
+			open_on_first_page()
+			viewer:switchToImageNum(8)
+			assert.is_true(jobs[2].cancelled)
+			assert.is_false(jobs[3].background)
+			complete(2)
+			complete(3)
+			assert.equals("P8", viewer.image.page)
+			viewer:paintTo()
+			ui:run_scheduled()
+			assert.is_true(jobs[4].background)
+			viewer:onSuspend()
+			assert.is_true(jobs[4].cancelled)
+			viewer:onResume()
+			viewer:switchToImageNum(9)
+			assert.equals(5, #jobs)
+			assert.is_false(jobs[5].background)
+			viewer:onCloseWidget()
+			assert.is_true(jobs[5].cancelled)
+			complete(5)
+			ui:run_scheduled()
+			assert.equals("P8", viewer.image.page)
+		end)
+
+		it("reads other servers ahead only once allowed, and no server once turned off", function()
+			local OTHER_STREAM = OTHER .. "/pages/{pageNumber}"
+			http:on(OTHER .. "/pages/0", { body = "O1" })
+			http:on(OTHER .. "/pages/1", { body = "O2" })
+			acquisition.href = OTHER_STREAM
+			open_on_first_page()
+			assert.equals(1, #jobs)
+			browser.settings.stream_prefetch_any = true
+			open_on_first_page()
+			assert.equals(3, #jobs)
+			assert.is_true(jobs[3].background)
+			acquisition.href = KOMGA_STREAM
+			browser.settings.stream_prefetch_pages = 0
+			open_on_first_page()
+			assert.equals(4, #jobs)
+		end)
+
+		it("reads Kavita ahead through its read-only reader endpoint", function()
+			browser.root_catalog_url = SERVER .. "/api/opds/" .. API_KEY .. "/"
+			acquisition.href, item.id = STREAM, "kavita-book"
+			kavita_knows(4)
+			http:on(page_url(4), { body = "K5" })
+			http:on(page_url(5), { body = "K6" })
+			open_on_first_page()
+			assert.equals("K5", viewer.image.page)
+			complete(2)
+			assert.equals(page_url(5), http.requests[#http.requests].url)
+		end)
+
+		describe("a DiViNa manifest", function()
+			local divina
+
+			before_each(function()
+				browser.root_catalog_url = KOMGA .. "/opds/v2/catalog"
+				browser.root_catalog_username, browser.root_catalog_password = "reader", "secret"
+				divina = { type = "application/divina+json", href = MANIFEST, manifest = true, count = 36 }
+				http:on(MANIFEST, { body = '{"readingOrder":['
+					.. '{"href":"pages/1","type":"image/jpeg"},{"href":"pages/2","type":"image/jpeg"},'
+					.. '{"href":"https://cdn.example.net/3.jpg","type":"image/jpeg"}]}' })
+				http:on(KOMGA .. "/opds/v2/books/0B1/pages/1", { body = "D1" })
+				http:on(KOMGA .. "/opds/v2/books/0B1/pages/2", { body = "D2" })
+				http:on("https://cdn.example.net/3.jpg", { body = "D3" })
+			end)
+
+			it("streams the images of its reading order, and reads them ahead", function()
+				OPDSPSE:openBook(browser, item, divina)
+				assert.equals(1, #jobs)
+				assert.is_false(jobs[1].background)
+				assert.is_nil(viewer)
+				complete(1)
+				assert.equals(3, viewer.images_list_nb)
+				complete(2)
+				assert.equals("D1", viewer.image.page)
+				viewer:paintTo()
+				ui:run_scheduled()
+				complete(3)
+				ui:run_scheduled()
+				complete(4)
+				assert.same({
+					MANIFEST, KOMGA .. "/opds/v2/books/0B1/pages/1", KOMGA .. "/opds/v2/books/0B1/pages/2",
+					"https://cdn.example.net/3.jpg",
+				}, urls())
+				assert.equals("reader", http.requests[1].user)
+				assert.equals("reader", http.requests[3].user)
+				assert.is_nil(http.requests[4].user)
+				assert.is_nil(http.requests[4].password)
+				assert.equals(36, divina.count)
+				assert.is_nil(divina.pages)
+			end)
+
+			it("syncs its progress with Komga when the catalog does, writing only pages shown", function()
+				local remote, writes = 2, {}
+				browser.root_catalog_stream_sync = true
+				http:on(KOMGA .. "/api/v1/books/0B1", function()
+					return { body = '{"id":"0B1","media":{"pagesCount":3},"readProgress":{"page":' .. remote
+						.. ',"completed":' .. tostring(remote == 3) .. ',"lastModified":"v' .. remote .. '"}}' }
+				end)
+				http:on(KOMGA .. "/api/v1/books/0B1/read-progress", function(request)
+					assert.equals("PATCH", request.method)
+					remote = require("utils.json_decode").decode(request.body).page
+					writes[#writes + 1] = remote
+					return { code = 204, body = "" }
+				end)
+				-- Runs every job still waiting, oldest first, and what they schedule
+				local function settle()
+					for __ = 1, 20 do
+						ui:run_scheduled()
+						local pending
+						for index, job in ipairs(jobs) do
+							if not job.done and not job.cancelled then pending = index; break end
+						end
+						if not pending then return end
+						complete(pending)
+					end
+				end
+				OPDSPSE:openBook(browser, item, divina)
+				settle()
+				assert.equals(2, viewer._images_list_cur)
+				assert.equals("D2", viewer.image.page)
+				viewer:paintTo()
+				settle()
+				assert.same({}, writes)
+				assert.equals("https://cdn.example.net/3.jpg", http.requests[#http.requests].url)
+				viewer:switchToImageNum(3)
+				assert.equals("D3", viewer.image.page)
+				assert.same({}, writes)
+				viewer:paintTo()
+				settle()
+				assert.same({ 3 }, writes)
+				for __, request in ipairs(http.requests) do
+					if request.url:find(KOMGA, 1, true) == 1 then
+						assert.equals("reader", request.user)
+					else
+						assert.is_nil(request.user)
+					end
+				end
+			end)
+
+			it("resumes within the pages the manifest has", function()
+				browser.settings.stream_progress = {}
+				divina.last_read = 30
+				OPDSPSE:openBook(browser, item, divina, false, true)
+				complete(1)
+				assert.equals(3, viewer._images_list_cur)
+				complete(2)
+				assert.equals("D3", viewer.image.page)
+			end)
+
+			it("says so when its page list can't be loaded, and opens nothing", function()
+				http.routes = {}
+				http:on(MANIFEST, { code = 401 })
+				OPDSPSE:openBook(browser, item, divina)
+				complete(1)
+				assert.matches("page list", ui:last().text)
+				assert.is_nil(viewer)
+				OPDSPSE:openBook(browser, item, divina)
+				complete(2, "cancelled")
+				assert.equals(1, #ui.shown)
 			end)
 		end)
 	end)

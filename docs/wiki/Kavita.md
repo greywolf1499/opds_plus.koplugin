@@ -23,7 +23,8 @@ file. The book's download dialog then shows:
 
 The book details list the stream as **Stream (N pages)** next to the formats you can download.
 
-Pages are fetched one at a time as you turn them, with the catalog's custom headers.
+Pages are fetched in the background with the catalog's custom headers, and the next ones are loaded ahead
+(see [Pages loaded ahead](#pages-loaded-ahead)).
 The resume and synchronization rules below apply from version 1.6.0.
 
 ### Resume
@@ -61,13 +62,37 @@ Image decoding and drawing still happen on the UI thread, so this is not a guara
 
 ![Cancellable loading over a synthetic page in the emulator](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/stream_loading.png)
 
+### Pages loaded ahead
+
+From 1.7.0, once a page is shown, the next two pages are fetched in the background, one at a time, so turning
+the page shows the next one at once instead of **Loading page...**. **Settings → Page streaming → Pages loaded
+ahead** chooses **Off**, 1, 2 or 3 pages.
+
+- Pages loaded ahead don't count as read. Local progress, and the server's with **Sync streaming progress**,
+  still change only when a page is painted.
+- A page you turn to while it is still being loaded ahead is waited for, not fetched again. A tap, gesture or
+  key does not cancel that wait; turning to another page does. If it fails, the page is fetched again as usual,
+  with **Loading page...**, and its error is shown if that fails too.
+- Jumping to another page, closing the book or suspending the device stops loading ahead; it starts again
+  from the page shown.
+- Loaded pages are kept in memory only: the page before, the page shown and those ahead, at most 12 MB
+  together. When they don't all fit, the nearest pages ahead are kept first, so no page is fetched twice
+  while you read on. A page over 4 MB is not kept, and is fetched when you turn to it. Pages are decoded
+  only when they are shown.
+- Loading ahead runs only for servers whose page requests don't change reading progress: Kavita (through its
+  read-only `/api/Reader/image`), Komga's OPDS 1.2 page streams (its page request records nothing) and
+  [DiViNa comics](Komga#streaming-comics-from-the-opds-20-catalog). Other PSE servers may mark a page as read
+  as soon as it is requested, which would move your progress there past the page you are on. Turn on
+  **Load pages ahead on other servers** only if yours doesn't.
+
 ### Two-way streaming progress
 
 Long-press the catalog, choose **Edit**, enable **Sync streaming progress**, and save. This is **off by
 default** and separate from **Sync catalog**, which downloads books. Saving an enabled catalog asks
 for confirmation explaining the server-side effects. Imported catalogs do not inherit this permission.
 
-Supported links are Kavita's chapter PSE streams and Komga's OPDS 1.2 book-page streams, on the same
+Supported links are Kavita's chapter PSE streams, Komga's OPDS 1.2 book-page streams and, from 1.7.0, the
+DiViNa manifests of Komga's OPDS 2.0 catalog (with an OPDS 2.0 catalog address), on the same
 server and application path as the catalog. Kavita's API key must match the catalog's key. Generic or
 foreign linked streams remain local-only, with an explanation. The provider verifies book/chapter
 identity and page count; a changed count requires refreshing the catalog.
