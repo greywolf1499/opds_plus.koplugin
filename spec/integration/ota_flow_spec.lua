@@ -546,4 +546,66 @@ describe("OTA updater", function()
 			assert.equal("directory", mode(plugin_dir))
 		end)
 	end)
+
+	-- On a Kindle or a Kobo KOReader runs from its own folder: its data dir is "." and it gives the plugin a
+	-- relative path such as "plugins/opds_plus.koplugin" (issue #142).
+	describe("a portable install", function()
+		local UpdateDialog
+
+		before_each(function()
+			local ui = require("support.ui").new()
+			local datastorage = require("support.datastorage").new(root)
+			function datastorage:getDataDir()
+				return "."
+			end
+			local stubs = {
+				["datastorage"] = datastorage,
+				["libs/libkoreader-lfs"] = setmetatable({
+					currentdir = function()
+						return root
+					end,
+				}, { __index = lfs }),
+				["ui/network/manager"] = {},
+				["ui/widget/notification"] = ui.InfoMessage,
+				["socketutil"] = require("support.socketutil").new(),
+				["apps/filemanager/filemanagerconverter"] = {},
+			}
+			for name, value in pairs(ui.stubs) do
+				stubs[name] = value
+			end
+			UpdateDialog = helper.load("ui.dialogs.update_dialog", stubs)
+		end)
+
+		-- The updater the menu makes, with the doubles the rest of this spec uses
+		local function menu_updater()
+			local ota, err = UpdateDialog.newUpdater({ path = "plugins/opds_plus.koplugin" })
+			assert.is_nil(err)
+			ota.current_version = "1.3.1"
+			ota.archiver = archiver
+			ota.sha256 = sha256
+			ota.json_decode = dkjson.decode
+			ota.free_space = function()
+				return 1024 * 1024 * 1024
+			end
+			ota.ca_file = ca_file
+			return ota
+		end
+
+		it("is updated in place and rolled back through the paths the menu resolves", function()
+			serve(zipbuilder.plugin(plugin_files("1.4.0")))
+			local ota = menu_updater()
+			assert.equal(plugin_dir, ota.plugin_dir)
+			assert.equal(cache_dir .. "/opds_plus.koplugin.zip", ota.download_path)
+			assert.is_true(check_and_install(ota))
+			assert.matches('"1.4.0"', read(plugin_dir .. "/opds_plus_version.lua"))
+			assert.matches('"1.3.1"', read(plugin_dir .. ".bak/opds_plus_version.lua"))
+			assert.is_nil(mode(cache_dir .. "/opds_plus.koplugin.zip"))
+			assert.is_true(UpdateDialog.hasBackup({ path = "plugins/opds_plus.koplugin" }))
+
+			OtaUpdater.restart_pending = false
+			assert.is_true(menu_updater():rollback())
+			assert.matches('"1.3.1"', read(plugin_dir .. "/opds_plus_version.lua"))
+			assert.matches('"1.4.0"', read(plugin_dir .. ".bak/opds_plus_version.lua"))
+		end)
+	end)
 end)

@@ -14,7 +14,7 @@ Lua temporary names do not honor `TMPDIR`.
 |-----|---------|----------------|
 | `catalog/run.sh` | loopback only | Catalog browsing against a mock OPDS server: paging, covers, grid and list views, series, downloads, sync, custom headers, OPDS 2.0 (groups, shelves, facets, search) and more |
 | `catalog/screenshots.sh` | loopback only | Regenerates the README screenshots in `.github/screenshots/` |
-| `ota/run.sh` | loopback only | The self-updater against a mock of GitHub's API: update, rollback, restart, bad digest, read-only and development installs |
+| `ota/run.sh` | loopback only | The self-updater against a mock of GitHub's API: update, rollback, restart, bad digest, read-only and development installs; `--portable` lays KOReader out as on a Kindle or a Kobo |
 | `ota/real_dryrun.sh` | GitHub | Before tagging: the updater fetches the latest real release, checks its digest and swaps it into a throwaway copy |
 | `opds/live.sh` | the internet | Smoke run against real public catalogs, optionally the Komga demo and your own Calibre-Web-Automated |
 
@@ -262,12 +262,19 @@ a 730×958 e-reader frame.
 
 ```bash
 tools/e2e/ota/run.sh              # update, rollback and restart against the mock GitHub
+tools/e2e/ota/run.sh --portable   # the same, with KOReader laid out as on a Kindle or a Kobo
 OTA_E2E_KEEP=1 tools/e2e/ota/run.sh
 tools/e2e/ota/real_dryrun.sh      # against the real latest release
 ```
 
 The updater moves and deletes plugin directories, so these kits install the built release archive as a plain
 copy; the repository is never linked into their `KO_HOME`.
+
+`--portable` turns `KO_HOME` into a KOReader folder of its own (links to the files of `$KOREADER_DIR`, with a
+real `plugins` folder holding the copy) and starts KOReader from it without `KO_HOME`, as e-readers do. Its
+data dir is then `.` and the plugin gets the relative path `plugins/opds_plus.koplugin`; the driver checks both
+before the usual phases. Before the fix for issue #142 the update phase stopped there with
+`BAD_INSTALL_PATH`.
 
 The mock run also exercises formatted release notes with the native Markdown viewer and the compatibility
 path (native Markdown support disabled for the test). It extracts actual rendered text, checks the end of long
