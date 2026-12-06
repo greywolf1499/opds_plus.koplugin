@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Updates on Kindle and Kobo**: **Check for updates** no longer answers "OPDS Plus can't tell where it is installed" where KOReader runs from its own folder (Kindle, Kobo and other e-readers), whose plugin and data paths are relative. The updater now resolves them against KOReader's working directory before its strict path checks. Versions up to 1.6.0 can't update themselves on these devices: install this release by hand once. Fixes #142.
+
 ## [1.6.0] - 2026-11-11
 
 **Update from within KOReader**: **OPDS Plus Catalog → Settings → Updates → Check for updates**, or install by hand.

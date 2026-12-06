@@ -129,6 +129,36 @@ describe("FileUtils", function()
 		end)
 	end)
 
+	describe("absolutePath", function()
+		it("resolves a path relative to the working directory, as KOReader gives plugins on a Kindle", function()
+			assert.equals(
+				"/mnt/us/koreader/plugins/opds_plus.koplugin",
+				FileUtils.absolutePath("plugins/opds_plus.koplugin", "/mnt/us/koreader")
+			)
+			assert.equals("/mnt/us/koreader/cache", FileUtils.absolutePath("./cache", "/mnt/us/koreader/"))
+			assert.equals("/mnt/us/koreader", FileUtils.absolutePath(".", "/mnt/us/koreader"))
+		end)
+
+		it("keeps an absolute path, without doubled slashes, . components or a trailing slash", function()
+			assert.equals("/a/b/c.koplugin", FileUtils.absolutePath("//a/./b/././c.koplugin/", "/elsewhere"))
+			assert.equals("/a/b", FileUtils.absolutePath("/a/b"))
+			assert.equals("/", FileUtils.absolutePath("/"))
+			assert.equals("/a/.hidden/b.", FileUtils.absolutePath("/a/.hidden/b."))
+		end)
+
+		it("leaves .. components for the caller to refuse", function()
+			assert.equals("/root/../x.koplugin", FileUtils.absolutePath("../x.koplugin", "/root"))
+		end)
+
+		it("gives nil without a path, or for a relative one without an absolute working directory", function()
+			assert.is_nil(FileUtils.absolutePath(nil, "/root"))
+			assert.is_nil(FileUtils.absolutePath("", "/root"))
+			assert.is_nil(FileUtils.absolutePath(42, "/root"))
+			assert.is_nil(FileUtils.absolutePath("plugins/x.koplugin"))
+			assert.is_nil(FileUtils.absolutePath("plugins/x.koplugin", "relative"))
+		end)
+	end)
+
 	describe("removeTree", function()
 		local lfs = require("lfs")
 		local fs = helper.fs

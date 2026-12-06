@@ -3,6 +3,10 @@
 From version 1.4.0 on, OPDS Plus updates itself. Versions before 1.4.0 can't, so install 1.4.0 or later by hand
 once, as described in [Installation](Installation).
 
+On a Kindle, a Kobo and other e-readers where KOReader runs from its own folder, versions up to 1.6.0 answer
+**Check for updates** with "OPDS Plus can't tell where it is installed". Install 1.7.0 or later by hand once;
+updates from within KOReader work from then on.
+
 ## Update from within KOReader
 
 1. Open **OPDS Plus Catalog → Settings → Updates** and tap **Check for updates**.
@@ -81,5 +85,6 @@ describes how the updater checks connections and archives.
 | This KOReader can't open zip archives | Install the update by hand from the release page. |
 | The release notes could not be formatted | Choose **View as plain text** to read the original notes and keep the update controls. |
 | The downloaded update did not match its checksum | Nothing was changed. Try again; if it keeps failing, install by hand. |
+| OPDS Plus can't tell where it is installed | On a Kindle or a Kobo with 1.6.0 or earlier, install 1.7.0 or later by hand once (issue #142). |
 
 In every case the installed version is kept.

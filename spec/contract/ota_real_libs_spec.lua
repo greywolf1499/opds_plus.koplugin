@@ -93,6 +93,24 @@ describe("OTA real libraries", function()
 			assert.equals(sha2.sha256(message), sha256_stub.sha256(message))
 		end
 	end)
+
+	-- A portable install (Kindle, Kobo) gives the plugin a relative path, which the update dialog resolves
+	-- against lfs.currentdir() (issue #142). KOReader's lfs runs in its own luajit: loaded next to the specs'
+	-- LuaFileSystem it would share, and break, their "directory metatable".
+	it("KOReader's lfs gives the absolute working directory a relative plugin path resolves against", function()
+		local function quote(text)
+			return "'" .. text:gsub("'", "'\\''") .. "'"
+		end
+		local script = "io.write(assert(package.loadlib(" .. string.format("%q", KOREADER .. "/libs/libkoreader-lfs.so")
+			.. ", 'luaopen_lfs'))().currentdir())"
+		local handle = assert(io.popen("cd " .. quote(dir) .. " && " .. quote(KOREADER .. "/luajit") .. " -e "
+			.. quote(script) .. " 2>&1"))
+		local cwd = handle:read("*a")
+		handle:close()
+		assert.equals(dir, cwd)
+		local FileUtils = require("utils.file_utils")
+		assert.equals(dir .. "/plugins/opds_plus.koplugin", FileUtils.absolutePath("plugins/opds_plus.koplugin", cwd))
+	end)
 end)
 
 describe("OTA real LuaSec", function()

@@ -13,11 +13,13 @@ local TextViewer = require("ui/widget/textviewer")
 local TrapWidget = require("ui/widget/trapwidget")
 local Trapper = require("ui/trapper")
 local UIManager = require("ui/uimanager")
+local lfs = require("libs/libkoreader-lfs")
 local socketutil = require("socketutil")
 local logger = require("logger")
 local _ = require("gettext")
 local T = require("ffi/util").template
 local Constants = require("models.constants")
+local FileUtils = require("utils.file_utils")
 local OtaUpdater = require("services.ota_updater")
 local ReleaseNotes = require("ui.dialogs.release_notes")
 
@@ -37,13 +39,22 @@ local CANCELLED = "cancelled"
 local check_generation = 0
 
 --- An updater for the running plugin
+-- On a Kindle or a Kobo KOReader runs from its own folder, so the plugin's path and the data dir are relative
+-- to the working directory; the updater only works with absolute paths.
 -- @return table|nil updater, or nil and an error code
 function UpdateDialog.newUpdater(plugin)
-	return OtaUpdater.new({
-		plugin_dir = plugin.path,
-		cache_dir = DataStorage:getDataDir() .. "/cache",
+	local cwd = lfs.currentdir()
+	local plugin_dir = FileUtils.absolutePath(plugin.path, cwd)
+	local cache_dir = FileUtils.absolutePath(DataStorage:getDataDir() .. "/cache", cwd)
+	local updater, err = OtaUpdater.new({
+		plugin_dir = plugin_dir,
+		cache_dir = cache_dir,
 		total_timeout = true,
 	})
+	if not updater then
+		logger.warn("OPDS+ OTA: unusable install path", plugin.path, "cache", cache_dir, "cwd", cwd)
+	end
+	return updater, err
 end
 
 --- What to tell the user about an updater error
