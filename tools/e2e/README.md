@@ -347,7 +347,10 @@ tools/e2e/catalog/screenshots.sh     # rewrites .github/screenshots/*.png
 The pictures show a mock catalog of public-domain classics (`showcase.py`), served as OPDS 1 and as OPDS 2.0,
 whose covers `make_covers.py` draws, so no real cover art or server ends up in the repository. The `shots`
 scenario takes them on a 600×800 screen without the emulator's keyboard shortcuts, and `frame.py` puts them in
-a 730×958 e-reader frame.
+a 730×958 e-reader frame. Both showcase catalogs have a search (an OpenSearch template and an OPDS 2.0
+`{?query}` link) for the **Search all catalogs** picture. The marked books are recorded in the library ledger
+with stub files instead of being downloaded, and the offline picture fakes Wi-Fi off and reads the copies the
+earlier pictures saved.
 
 ## ota
 
