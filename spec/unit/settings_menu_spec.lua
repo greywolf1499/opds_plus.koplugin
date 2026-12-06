@@ -50,7 +50,8 @@ describe("SettingsMenu", function()
 				assert.is_true(item.keep_menu_open, text)
 			end
 		end
-		assert.equals(9, dialogs)
+		-- At least the nine dialogs of this change; new ones are checked by the loop above.
+		assert.is_true(dialogs >= 9, "found " .. dialogs .. " dialog items")
 	end)
 
 	it("closes the menu after an action", function()
