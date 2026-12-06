@@ -203,6 +203,14 @@ describe("SettingsMenu", function()
 		end
 	end)
 
+	it("marks the books that are on the device until that is turned off", function()
+		local item = find({ "Settings", "Downloads", "Mark downloaded books" })
+		assert.is_true(item.checked_func())
+		item.callback()
+		assert.is_false(plugin.settings.show_downloaded_badge)
+		assert.is_false(item.checked_func())
+	end)
+
 	it("shows the title font for details while one font is used for both", function()
 		plugin.settings = { use_same_font = true, title_font = "infofont", info_font = "smallinfofont" }
 		build()

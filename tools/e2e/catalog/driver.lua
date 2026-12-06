@@ -714,6 +714,7 @@ local function delsettings_steps()
             local PluginLoader = require("pluginloader")
             local StateManager = require("core.state_manager")
             local CoverCache = require("services.cover_cache")
+            local LocalLibrary = require("services.local_library_index")
             local p = plugin()
             close_browser(p)
             local function exists(path) return lfs.attributes(path, "mode") ~= nil end
@@ -732,6 +733,12 @@ local function delsettings_steps()
             c.check("seed.settings_file", exists(settings_file))
             c.check("seed.backup_file", exists(settings_file .. ".old"))
             c.check("seed.cached_covers", count_cache_files(".img") == 2, count_cache_files(".img"))
+            LocalLibrary.record(tmp_root .. "/ledger-seed.epub", BASE .. "/dl/ledger-seed.epub", "urn:ledger-seed")
+            LocalLibrary.flush()
+            local ledger_backup = assert(io.open(p.library_file .. ".old", "w"))
+            ledger_backup:write("return {}\n")
+            ledger_backup:close()
+            c.check("seed.library_ledger", exists(p.library_file) and exists(p.library_file .. ".old"))
 
             -- KOReader only offers "Delete plugin and settings" for plugins that can do it.
             c.check("offered_in_plugin_dialog",
@@ -750,14 +757,18 @@ local function delsettings_steps()
             c.check("settings_file_removed", not exists(settings_file))
             c.check("backup_file_removed", not exists(settings_file .. ".old"))
             c.check("cover_cache_removed", not exists(cache_parent))
+            c.check("library_ledger_removed", not exists(p.library_file) and not exists(p.library_file .. ".old"))
             c.check("shared_download_dir_kept", G_reader_settings:readSetting("download_dir") == tmp_root .. "/downloads")
 
             -- Whatever flushes afterwards (settings dialogs, KOReader's own FlushSettings) must not bring it back.
             p:saveSetting("cover_height_ratio", 0.7)
             p.opds_settings:flush()
             StateManager.getInstance():markDirty()
+            LocalLibrary.record(tmp_root .. "/ledger-late.epub", BASE .. "/dl/ledger-late.epub", "urn:ledger-late")
+            LocalLibrary.flush()
             UIManager:flushSettings()
             c.check("not_recreated_by_late_flush", not exists(settings_file) and not exists(settings_file .. ".old"))
+            c.check("ledger_not_recreated_by_late_flush", not exists(p.library_file))
             c.finish()
         end,
     }
@@ -5898,6 +5909,197 @@ local function routing_steps()
     return steps
 end
 
+-- Books that are on the device: a ✓ on their cover in the list and the grid, a ✓ in a menu without covers, and
+-- an Open button in their dialog. Also the Resume button of a book streamed before.
+local function badges_steps()
+    local c = checker("badges")
+    local lfs = require("libs/libkoreader-lfs")
+    local StateManager = require("core.state_manager")
+    local DownloadManager = require("core.download_manager")
+    local p, b, dir, previous_dir, previous_mode, server, plain_file, dune_file, opened, had_open_file
+
+    -- The ✓ marks drawn in the browser: badges on covers, or the mark of a menu entry
+    local function marks()
+        local n, seen = 0, {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return end
+            seen[widget] = true
+            if widget.text == "✓" and type(widget.callback) ~= "function" then n = n + 1 end
+            for _, child in ipairs(widget) do walk(child) end
+        end
+        walk(b)
+        return n
+    end
+
+    local function find_button(root, fragment)
+        local seen = {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return nil end
+            seen[widget] = true
+            if type(widget.text) == "string" and type(widget.callback) == "function"
+                and widget.text:find(fragment, 1, true) then
+                return widget
+            end
+            for _, child in ipairs(widget) do
+                local found = walk(child)
+                if found then return found end
+            end
+        end
+        return walk(root)
+    end
+
+    -- Downloads the book called `title` from its dialog and waits until its mark is drawn
+    local function download(label, title, check)
+        return {
+            function()
+                reset_toasts()
+                c.check(label .. ".unmarked_before", marks() == 0, marks())
+                b:onMenuSelect(find_item(b, title))
+                c.check(label .. ".no_open_before", find_button(b.book_info_dialog, "Open") == nil)
+                c.check(label .. ".download_pressed", press_button(b.book_info_dialog, "Download (EPUB)") == true)
+            end,
+            function(advance)
+                wait_for(function() return window_has_text("File saved to") end, 20, function(saved)
+                    c.check(label .. ".download_finishes", saved, toasts[#toasts])
+                    close_window_with_text("File saved to")
+                    p.last_downloaded_file = nil
+                    wait_for(function() return marks() == 1 end, 5, function(marked)
+                        c.check(label .. ".marked_after", marked, marks())
+                        check()
+                        advance()
+                    end)
+                end)
+                return "async"
+            end,
+        }
+    end
+
+    local steps = {
+        function()
+            current = "badges"
+            p = plugin()
+            close_window_with_text("Documents will be rendered")
+            close_browser(p)
+            dir = fresh_dir()
+            previous_dir = G_reader_settings:readSetting("download_dir")
+            G_reader_settings:saveSetting("download_dir", dir)
+            previous_mode = StateManager.getInstance():getDisplayMode()
+            StateManager.getInstance():setDisplayMode("list")
+            server = add_server(p, "Mock Descriptions", "/opds/desc")
+            local entry = find_menu_entry(p, { "Settings", "Downloads", "Mark downloaded books" })
+            c.check("setting.has_a_menu_entry", entry ~= nil)
+            c.check("setting.default_is_on", p:getSetting("show_downloaded_badge") == true,
+                p:getSetting("show_downloaded_badge"))
+            b = open_browser()
+            b:onMenuSelect(find_item(b, "Mock Descriptions"))
+        end,
+    }
+    -- A feed without covers: KOReader's menu, whose entries get a ✓ where they show counts
+    for _, step in ipairs(download("plain", "Desc Book B", function()
+        plain_file = find_book(dir, "Desc Book B")
+        c.check("plain.file_downloaded", plain_file ~= nil)
+        c.check("plain.standard_menu", b._last_mode_had_covers == false)
+        c.check("plain.ledger_written", lfs.attributes(p.library_file, "mode") == "file")
+    end)) do
+        steps[#steps + 1] = step
+    end
+    steps[#steps + 1] = function(advance)
+        UIManager:scheduleIn(1, function()
+            shot("badges_plain")
+            -- The dialog of a book on the device opens it in place of the catalog
+            b:onMenuSelect(find_item(b, "Desc Book B"))
+            c.check("open.button_first", find_button(b.book_info_dialog, "Open (EPUB)") ~= nil)
+            advance()
+        end)
+        return "async"
+    end
+    steps[#steps + 1] = function(advance)
+        UIManager:scheduleIn(1, function()
+            shot("badges_open")
+            advance()
+        end)
+        return "async"
+    end
+    steps[#steps + 1] = function()
+        had_open_file = rawget(p.ui, "openFile")
+        p.ui.openFile = function(_, file) opened = file end
+        c.check("open.pressed", press_button(b.book_info_dialog, "Open (EPUB)") == true)
+    end
+    steps[#steps + 1] = function()
+        p.ui.openFile = had_open_file
+        c.check("open.opens_the_file", opened == plain_file, tostring(opened))
+        c.check("open.closes_the_catalog", p.opds_browser == nil)
+        b = open_browser()
+        b:onMenuSelect(find_item(b, "Mock Library"))
+    end
+    steps[#steps + 1] = function()
+        b:onMenuSelect(find_item(b, "Series and authors"))
+    end
+    for _, step in ipairs(download("list", "Dune", function()
+        dune_file = find_book(dir, "Dune")
+        c.check("list.file_downloaded", dune_file ~= nil)
+        c.check("list.cover_list", b._last_display_mode == "list")
+    end)) do
+        steps[#steps + 1] = step
+    end
+    steps[#steps + 1] = function(advance)
+        UIManager:scheduleIn(2, function()
+            shot("badges_list")
+            StateManager.getInstance():setDisplayMode("grid")
+            b:updateItems(1)
+            c.check("grid.cover_grid", b._last_display_mode == "grid")
+            c.check("grid.marked", marks() == 1, marks())
+            UIManager:scheduleIn(2, function()
+                shot("badges_grid")
+                advance()
+            end)
+        end)
+        return "async"
+    end
+    steps[#steps + 1] = function()
+        -- Turned off, nothing is marked; turned on again, the book is
+        local entry = find_menu_entry(p, { "Settings", "Downloads", "Mark downloaded books" })
+        reset_toasts()
+        entry.callback()
+        close_window_with_text("no longer be marked")
+        b:updateItems(1)
+        c.check("setting.off_hides_marks", marks() == 0, marks())
+        entry.callback()
+        close_window_with_text("will be marked")
+        b:updateItems(1)
+        c.check("setting.on_shows_marks", marks() == 1, marks())
+
+        -- A book deleted from the device loses its mark and its Open button
+        local dune = find_item(b, "Dune")
+        os.remove(dune_file)
+        c.check("deleted.not_found", DownloadManager.findDownloaded(b, dune, true) == nil)
+        b:updateItems(1)
+        c.check("deleted.unmarked", marks() == 0, marks())
+
+        -- A streamed book offers to go on where it was left
+        b:onMenuSelect({
+            text = "Streamed comic",
+            title = "Streamed comic",
+            acquisitions = { { href = BASE .. "/stream/{pageNumber}", type = "image/jpeg", count = 20, last_read = 5 } },
+        })
+        c.check("resume.button_shown", find_button(b.book_info_dialog, "Resume (5)") ~= nil)
+        UIManager:close(b.book_info_dialog)
+    end
+    steps[#steps + 1] = function()
+        close_browser(p)
+        StateManager.getInstance():setDisplayMode(previous_mode)
+        remove_server(p, server)
+        if previous_dir then
+            G_reader_settings:saveSetting("download_dir", previous_dir)
+        else
+            G_reader_settings:delSetting("download_dir")
+        end
+        remove_temp_dir(dir)
+        c.finish()
+    end
+    return steps
+end
+
 local EXTRA = {
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },
@@ -5932,6 +6134,7 @@ local EXTRA = {
     { name = "pdflinks", steps = pdflinks_steps },
     { name = "customheaders", steps = customheaders_steps },
     { name = "streamresume", steps = streamresume_steps },
+    { name = "badges", steps = badges_steps },
     { name = "delsettings", steps = delsettings_steps },
     { name = "parandroid", steps = parandroid_steps },
 }

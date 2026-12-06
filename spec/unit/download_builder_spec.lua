@@ -42,6 +42,9 @@ describe("DownloadDialogBuilder", function()
 				addToDownloadQueue = function(_, item)
 					queued[#queued + 1] = item
 				end,
+				bookId = function(_, item)
+					return item.id and "ledger id of " .. item.id
+				end,
 			},
 		}
 		for name, stand_in in pairs(ui.stubs) do
@@ -114,12 +117,24 @@ describe("DownloadDialogBuilder", function()
 
 			assert.same(metadata, calls[1].options.metadata)
 		end)
+
+		it("records the book under the id it was queued with", function()
+			local viewer = open({
+				file = "/books/Dune.epub", url = HOST .. "/dune.epub", catalog = "Library",
+				basic_auth_origin = HOST .. ":443", library_id = "ledger id of urn:uuid:dune",
+			})
+
+			ui:press(viewer, "Download")
+
+			assert.equals("ledger id of urn:uuid:dune", calls[1].options.library_id)
+		end)
 	end)
 
 	describe("the download dialog of a book", function()
 		local item = {
 			text = "Dune", content = "A desert planet.", series = "Dune Chronicles", series_index = "1",
-			language = "en", acquisitions = { { href = HOST .. "/dune.epub", type = "application/epub+zip" } },
+			language = "en", id = "urn:uuid:dune",
+			acquisitions = { { href = HOST .. "/dune.epub", type = "application/epub+zip" } },
 		}
 		local browser = {
 			root_catalog_url = HOST .. "/opds", root_catalog_title = "Library",
@@ -143,6 +158,7 @@ describe("DownloadDialogBuilder", function()
 
 			assert.equals("A desert planet.", calls[1].options.description)
 			assert.same({ series = "Dune Chronicles", series_index = "1", language = "en" }, calls[1].options.metadata)
+			assert.equals("ledger id of urn:uuid:dune", calls[1].options.library_id)
 			assert.same({ item }, routed)
 		end)
 
@@ -153,6 +169,7 @@ describe("DownloadDialogBuilder", function()
 
 			assert.equals("A desert planet.", queued[1].info)
 			assert.same({ series = "Dune Chronicles", series_index = "1", language = "en" }, queued[1].metadata)
+			assert.equals("ledger id of urn:uuid:dune", queued[1].library_id)
 			assert.same({ item }, routed)
 		end)
 

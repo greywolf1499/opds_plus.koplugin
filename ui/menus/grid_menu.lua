@@ -144,6 +144,9 @@ function OPDSGridCell:init()
         },
         inner_cover_widget
     }
+    if self.menu and self.menu.isDownloaded and self.menu:isDownloaded(self.entry) then
+        cover_widget = UIUtils.markDownloaded(cover_widget, self.cover_width, self.cover_height)
+    end
 
     -- Parse title and author
     local title, author = UIUtils.parseTitleAuthor(self.entry)

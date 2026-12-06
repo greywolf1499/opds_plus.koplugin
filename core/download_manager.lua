@@ -24,6 +24,7 @@ local Constants = require("models.constants")
 local HttpClient = require("services.http_client")
 local DownloadRouter = require("utils.download_router")
 local FileUtils = require("utils.file_utils")
+local LocalLibrary = require("services.local_library_index")
 local RequestHeaders = require("utils.request_headers")
 local StateManager = require("core.state_manager")
 
@@ -67,6 +68,12 @@ local function folderTemplate(browser)
 	return browser.settings and browser.settings.download_folder_template or ""
 end
 
+-- The folder the template makes of a book under the download or sync folder `base`
+local function folderUnder(browser, base, item, filetype)
+	local values = DownloadRouter.valuesFor(item, browser.root_catalog_title, filetype)
+	return DownloadRouter.join(base, DownloadRouter.render(folderTemplate(browser), values))
+end
+
 -- The folder a book goes to: the download folder, and the subfolders the template makes of the book
 -- @param browser table OPDSBrowser instance
 -- @param item table|nil Book item of the feed; without one, the download folder itself
@@ -77,8 +84,13 @@ function DownloadManager.getDownloadFolder(browser, item, filetype)
 	if not item then
 		return download_dir
 	end
-	local values = DownloadRouter.valuesFor(item, browser.root_catalog_title, filetype)
-	return DownloadRouter.join(download_dir, DownloadRouter.render(folderTemplate(browser), values))
+	return folderUnder(browser, download_dir, item, filetype)
+end
+
+-- The path of file `filename` in `folder`, made safe for the file system of the download folder `base`
+local function pathIn(folder, filename, base)
+	filename = util.getSafeFilename(filename, base)
+	return util.fixUtf8((folder ~= "/" and folder or "") .. "/" .. filename, "_")
 end
 
 -- Build local download path for a file
@@ -95,9 +107,86 @@ function DownloadManager.getLocalDownloadPath(browser, filename, filetype, remot
 
 	filename = filename and filename .. "." .. filetype:lower()
 		or browser:getServerFileName(remote_url, filetype)
-	filename = util.getSafeFilename(filename, download_dir)
-	filename = (folder ~= "/" and folder or "") .. '/' .. filename
-	return util.fixUtf8(filename, "_")
+	return pathIn(folder, filename, download_dir)
+end
+
+--- The id of a book of the open catalog in the ledger of downloaded books
+-- @return string|nil
+function DownloadManager.bookId(browser, item)
+	return LocalLibrary.bookId(browser.root_catalog_url, item and item.id)
+end
+
+-- The links of a book that download a file KOReader can open: no page streams and no loans
+local function downloadLinks(item)
+	local links = {}
+	for _, link in ipairs(item.acquisitions) do
+		if type(link) == "table" and link.href and not link.count and link.type ~= "borrow" then
+			local filetype = DownloadManager.getFiletype(link)
+			if filetype then
+				links[#links + 1] = { href = link.href, filetype = filetype }
+			end
+		end
+	end
+	return links
+end
+
+local function lookUp(browser, item, download_dir, sync_dir)
+	local links = downloadLinks(item)
+	if #links == 0 then
+		return nil
+	end
+	local hrefs = {}
+	for index, link in ipairs(links) do
+		hrefs[index] = link.href
+	end
+	local file = LocalLibrary.find(DownloadManager.bookId(browser, item), hrefs)
+	if file or browser.root_catalog_raw_names or not browser.getFileName then
+		return file
+	end
+	-- Not one the plugin saved, or saved before it kept a ledger: look where a download would put it now
+	local filename = browser:getFileName(item)
+	if not filename then
+		return nil
+	end
+	local seen = {}
+	for _, base in ipairs({ download_dir or false, sync_dir or false }) do
+		if base and not seen[base] then
+			seen[base] = true
+			for _, link in ipairs(links) do
+				local folder = folderUnder(browser, base, item, link.filetype)
+				if lfs.attributes(folder, "mode") == "directory" then
+					local path = pathIn(folder, filename .. "." .. link.filetype:lower(), base)
+					if lfs.attributes(path, "mode") == "file" then
+						return path
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+--- Where a book of the feed is on the device: where the plugin saved it, or where a download would put it now.
+-- Worked out once per book until something is downloaded or a setting it depends on changes.
+-- @param fresh boolean|nil Work it out again anyway
+-- @return string|nil Path of the book's file
+function DownloadManager.findDownloaded(browser, item, fresh)
+	if type(item) ~= "table" or type(item.acquisitions) ~= "table" then
+		return nil
+	end
+	local download_dir = downloadDir()
+	local sync_dir = browser.settings and browser.settings.sync_dir
+	local memo = table.concat({
+		LocalLibrary.generation(), tostring(download_dir), tostring(sync_dir), folderTemplate(browser),
+		tostring(browser.root_catalog_title), tostring(browser.root_catalog_raw_names),
+		tostring(browser.root_catalog_url),
+	}, "\n")
+	if not fresh and item._downloaded_memo == memo then
+		return item._downloaded_file or nil
+	end
+	local file = lookUp(browser, item, download_dir, sync_dir)
+	item._downloaded_memo, item._downloaded_file = memo, file or false
+	return file
 end
 
 -- Makes the subfolders a book was routed into. Only below a download or sync folder that exists, so that a
@@ -227,7 +316,9 @@ end
 -- @param caller_callback function|nil Callback function on success
 -- @param options table|nil Optional extras: description (plain text from the catalog entry) and metadata
 --   (series, series_index, language; see CatalogUtils.getBookMetadata), saved with the book; basic_auth_origin;
---   base_dir, the download or sync folder a queued book was meant for, under which its subfolders may be made
+--   base_dir, the download or sync folder a queued book was meant for, under which its subfolders may be made;
+--   library_id, the book's id in the ledger of downloaded books (see DownloadManager.bookId); record = false
+--   to leave the ledger alone
 -- @return boolean True if download succeeded
 function DownloadManager.downloadFile(browser, local_path, remote_url, username, password, caller_callback, options)
 	logger.dbg("Downloading file", local_path, "from", remote_url)
@@ -305,6 +396,14 @@ function DownloadManager.downloadFile(browser, local_path, remote_url, username,
 				metadata[key] = value
 			end
 			DownloadManager.saveCatalogMetadata(local_path, metadata)
+		end
+		-- A subprocess can't change the ledger of KOReader itself, which records what it finds after one
+		if not (options and options.record == false) then
+			LocalLibrary.record(local_path, remote_url, options and options.library_id)
+			LocalLibrary.flush()
+			if browser.refreshDownloaded then
+				browser:refreshDownloaded()
+			end
 		end
 		if caller_callback then
 			caller_callback(local_path)
@@ -394,6 +493,7 @@ function DownloadManager.downloadDownloadList(browser)
 					metadata = item.metadata,
 					basic_auth_origin = item.basic_auth_origin or false,
 					base_dir = item.base_dir,
+					record = false,
 				}) then
 				dl[item.file] = true
 			end
@@ -410,11 +510,13 @@ function DownloadManager.downloadDownloadList(browser)
 		local item = browser.downloads[i]
 		if downloaded and downloaded[item.file] then
 			table.remove(browser.downloads, i)
+			LocalLibrary.record(item.file, item.url, item.library_id)
 		else -- if subprocess has been interrupted, check for the downloaded file
 			local attr = lfs.attributes(item.file)
 			if attr then
 				if attr.size > 0 then
 					table.remove(browser.downloads, i)
+					LocalLibrary.record(item.file, item.url, item.library_id)
 				else -- incomplete download
 					os.remove(item.file)
 				end
@@ -424,6 +526,10 @@ function DownloadManager.downloadDownloadList(browser)
 
 	dl_count = dl_count - #browser.downloads
 	if dl_count > 0 then
+		LocalLibrary.flush()
+		if browser.refreshDownloaded then
+			browser:refreshDownloaded()
+		end
 		browser:updateDownloadListItemTable()
 		browser.download_list_updated = true
 		StateManager.getInstance():markDirty()
@@ -459,6 +565,7 @@ function DownloadManager.downloadPendingSyncs(browser, dl_list)
 								metadata = item.metadata,
 								basic_auth_origin = item.catalog or false,
 								base_dir = item.base_dir,
+								record = false,
 							}) then
 							dl[item.file] = true
 						end
@@ -479,17 +586,22 @@ function DownloadManager.downloadPendingSyncs(browser, dl_list)
 		end
 
 		local dl_count = 0
+		local recorded = 0
 		local dl_size = #dl_list
 		for i = dl_size, 1, -1 do
 			local item = dl_list[i]
 			if downloaded and downloaded[item.file] then
 				dl_count = dl_count + 1
 				table.remove(dl_list, i)
+				LocalLibrary.record(item.file, item.url, item.library_id)
+				recorded = recorded + 1
 			else -- if subprocess has been interrupted, check for the downloaded file
 				local attr = lfs.attributes(item.file)
 				if attr then
 					if attr.size > 0 then
 						table.remove(dl_list, i)
+						LocalLibrary.record(item.file, item.url, item.library_id)
+						recorded = recorded + 1
 						-- Only count files touched within the freshness window
 						if not is_duplicate[item.file]
 							and attr.modification > os.time() - Constants.SYNC.DOWNLOAD_FRESHNESS_SECONDS then
@@ -503,6 +615,12 @@ function DownloadManager.downloadPendingSyncs(browser, dl_list)
 		end
 
 		local duplicate_count = duplicate_list and #duplicate_list or 0
+		if recorded > 0 then
+			LocalLibrary.flush()
+			if browser.refreshDownloaded then
+				browser:refreshDownloaded()
+			end
+		end
 		-- Make downloaded count timeout if there's a duplicate file prompt
 		local timeout = nil
 		if duplicate_count > 0 then

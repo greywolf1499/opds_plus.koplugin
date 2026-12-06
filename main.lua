@@ -3,6 +3,7 @@ local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
 local Dispatcher = require("dispatcher")
 local ImageLoader = require("services.image_loader")
+local LocalLibrary = require("services.local_library_index")
 local NetworkMgr = require("ui/network/manager")
 local OPDSBrowser = require("ui.browser")
 local UIManager = require("ui/uimanager")
@@ -32,6 +33,8 @@ local UpdateDialog = require("ui.dialogs.update_dialog")
 local OPDS = WidgetContainer:extend {
     name = "opdsplus",
     opds_settings_file = DataStorage:getSettingsDir() .. "/opdsplus.lua",
+    -- Where the plugin saved the books it downloaded, see services/local_library_index.lua
+    library_file = DataStorage:getSettingsDir() .. "/opdsplus_library.lua",
     settings = nil,
     servers = nil,
     downloads = nil,
@@ -46,6 +49,7 @@ function OPDS:init()
 
     -- Initialize defaults
     settings_manager:initializeDefaults()
+    LocalLibrary.open(self.library_file)
 
     if settings_manager.is_first_run then
         self.updated = true -- first run, force flush
@@ -218,6 +222,7 @@ function OPDS:_createBrowserInstance()
             end
             UIManager:close(self.opds_browser)
             self.opds_browser = nil
+            LocalLibrary.flush()
             if self.last_downloaded_file then
                 if self.ui.file_chooser then
                     local pathname = util.splitFilePathName(self.last_downloaded_file)
@@ -327,15 +332,22 @@ function OPDS:showFileDownloadedDialog(file)
         text = T(_("File saved to:\n%1\nWould you like to read the downloaded book now?"), BD.filepath(file)),
         ok_text = _("Read now"),
         ok_callback = function()
-            self.last_downloaded_file = nil
-            self.opds_browser.close_callback()
-            if self.ui.document then
-                self.ui:switchDocument(file)
-            else
-                self.ui:openFile(file)
-            end
+            self:openDownloadedBook(file)
         end,
     })
+end
+
+--- Closes the catalog and opens a book that is on the device
+function OPDS:openDownloadedBook(file)
+    self.last_downloaded_file = nil
+    if self.opds_browser then
+        self.opds_browser.close_callback()
+    end
+    if self.ui.document then
+        self.ui:switchDocument(file)
+    else
+        self.ui:openFile(file)
+    end
 end
 
 function OPDS:onFlushSettings()
@@ -343,6 +355,7 @@ function OPDS:onFlushSettings()
         self.opds_settings:flush()
         self.updated = nil
     end
+    LocalLibrary.flush()
 end
 
 function OPDS:onSuspend()
@@ -358,6 +371,7 @@ end
 function OPDS:deletePluginSettings()
     UpdateDialog.cancelCheck()
     self.settings_manager:delete()
+    LocalLibrary.delete()
     ImageLoader.purgeCache()
     self.updated = nil
 end

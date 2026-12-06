@@ -419,6 +419,13 @@ local function downloadsGroup(plugin)
 				on_text = _("The description, series and language a catalog gives will be saved with downloaded books."),
 				off_text = _("Catalog metadata will no longer be saved with downloaded books."),
 			}),
+			toggleItem(plugin, {
+				key = "show_downloaded_badge",
+				text = _("Mark downloaded books"),
+				default_on = true,
+				on_text = _("Books that are on the device will be marked with ✓ in catalogs."),
+				off_text = _("Books that are on the device will no longer be marked in catalogs."),
+			}),
 			dialogItem({
 				text_func = function()
 					local template = plugin:getSetting("download_folder_template")

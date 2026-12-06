@@ -128,6 +128,7 @@ local function showFormatSelectionDialog(browser, item, downloadable, add_to_que
 
 					local description = CatalogUtils.getDescription(item)
 					local metadata = CatalogUtils.getBookMetadata(item)
+					local library_id = DownloadManager.bookId(browser, item)
 
 					if add_to_queue then
 						DownloadManager.addToDownloadQueue(browser, {
@@ -138,11 +139,13 @@ local function showFormatSelectionDialog(browser, item, downloadable, add_to_que
 							catalog  = browser.root_catalog_title,
 							username = browser.root_catalog_username,
 							password = browser.root_catalog_password,
+							library_id = library_id,
 						})
 					else
 						DownloadManager.checkDownloadFile(browser, local_path, dl.acquisition.href,
 							browser.root_catalog_username, browser.root_catalog_password,
-							browser.file_downloaded_callback, { description = description, metadata = metadata })
+							browser.file_downloaded_callback,
+							{ description = description, metadata = metadata, library_id = library_id })
 					end
 				end,
 			},
@@ -197,6 +200,7 @@ function BookInfoDialog.build(browser, item)
 	-- Get PSE and downloadable acquisitions
 	local pse_acquisition = getPSEAcquisition(item.acquisitions)
 	local downloadable = getDownloadableAcquisitions(item.acquisitions, DownloadManager)
+	local local_file = DownloadManager.findDownloaded(browser, item, true)
 
 	-- Dialog dimensions
 	local screen_width = Screen:getWidth()
@@ -370,7 +374,7 @@ function BookInfoDialog.build(browser, item)
 	end
 
 	local info_text_parts = {}
-	for _, part in ipairs(info_parts) do
+	for __, part in ipairs(info_parts) do
 		table.insert(info_text_parts, TextBoxWidget.PTF_BOLD_START .. part.label .. ":" .. TextBoxWidget.PTF_BOLD_END)
 		table.insert(info_text_parts, " " .. part.value .. "\n")
 	end
@@ -435,6 +439,20 @@ function BookInfoDialog.build(browser, item)
 	-- Build buttons
 	local buttons_table = {}
 
+	-- A book that is on the device opens from here; downloading it again stays possible.
+	if local_file then
+		local suffix = util.getFileNameSuffix(local_file)
+		table.insert(buttons_table, {
+			{
+				text = suffix ~= "" and T(_("Open (%1)"), suffix:upper()) or _("Open"),
+				callback = function()
+					UIManager:close(browser.book_info_dialog)
+					browser:openLocalBook(local_file)
+				end,
+			},
+		})
+	end
+
 	-- Row 1: Stream buttons (if PSE available)
 	if pse_acquisition then
 		local stream_row = {
@@ -457,11 +475,13 @@ function BookInfoDialog.build(browser, item)
 		if pse_acquisition.last_read then
 			table.insert(buttons_table, stream_row)
 			table.insert(buttons_table, {
-				text = Constants.ICONS.STREAM_RESUME .. " " .. _("Resume") .. " (" .. pse_acquisition.last_read .. ")",
-				callback = function()
-					UIManager:close(browser.book_info_dialog)
-					OPDSPSE:openBook(browser, item, pse_acquisition, false, true)
-				end,
+				{
+					text = Constants.ICONS.STREAM_RESUME .. " " .. _("Resume") .. " (" .. pse_acquisition.last_read .. ")",
+					callback = function()
+						UIManager:close(browser.book_info_dialog)
+						OPDSPSE:openBook(browser, item, pse_acquisition, false, true)
+					end,
+				},
 			})
 		else
 			table.insert(buttons_table, stream_row)
@@ -488,6 +508,7 @@ function BookInfoDialog.build(browser, item)
 						browser.file_downloaded_callback, {
 							description = CatalogUtils.getDescription(item),
 							metadata = CatalogUtils.getBookMetadata(item),
+							library_id = DownloadManager.bookId(browser, item),
 						})
 				end,
 			})
@@ -519,6 +540,7 @@ function BookInfoDialog.build(browser, item)
 						catalog  = browser.root_catalog_title,
 						username = browser.root_catalog_username,
 						password = browser.root_catalog_password,
+						library_id = DownloadManager.bookId(browser, item),
 					})
 				end,
 			})

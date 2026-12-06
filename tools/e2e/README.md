@@ -176,6 +176,20 @@ prefix to a book with a valid EPUB download and checks the actual saved custom d
 while embedded descriptions and reader edits remain untouched. Unit cases also cover mismatched indices,
 malformed markers, escaped names, break variants and preserving the raw content/summary source.
 
+### Downloaded books
+
+```bash
+tools/e2e/catalog/run.sh badges,delsettings
+```
+
+`badges` downloads a real EPUB from a catalog without covers and checks the ✓ at the end of its row, the
+ledger file, the **Open (EPUB)** button and that pressing it closes the browser and opens that file (the
+reader itself is not started, so later scenarios keep the file manager). It then downloads a book from a
+catalog with covers and checks the mark in List and Grid View, that **Mark downloaded books** removes and
+restores it, that deleting the file outside the plugin removes it, and that **Resume (N)** is drawn for a
+stream with a last-read page. `delsettings` also checks that **Delete plugin settings** removes the ledger and
+its backup, and that a save still pending afterwards does not write them back.
+
 ### Authentication discovery
 
 ```bash

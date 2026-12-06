@@ -630,6 +630,38 @@ function OPDSBrowser:getFileName(item)
     return util.replaceAllInvalidChars(filename), util.replaceAllInvalidChars(filename_orig)
 end
 
+--- Where a book of the feed is on the device, while books on it are marked
+-- @return string|nil Path of the book's file
+function OPDSBrowser:isDownloaded(item)
+    if self.settings and self.settings.show_downloaded_badge == false then
+        return nil
+    end
+    return DownloadManager.findDownloaded(self, item)
+end
+
+--- Redraws the page once a book was downloaded, so that it gets its mark. Several downloads redraw it once.
+function OPDSBrowser:refreshDownloaded()
+    if self._downloaded_refresh_pending then
+        return
+    end
+    self._downloaded_refresh_pending = true
+    UIManager:nextTick(function()
+        self._downloaded_refresh_pending = nil
+        if not UIManager:isWidgetShown(self) or not self.perpage or #(self.item_table or {}) == 0 then
+            return
+        end
+        local itemnumber = self:getFocusedItemNumber()
+        self:updateItems(math.max(1, itemnumber - ((self.page or 1) - 1) * self.perpage))
+    end)
+end
+
+--- Closes the catalog and opens a book that is on the device
+function OPDSBrowser:openLocalBook(file)
+    if self._manager and self._manager.openDownloadedBook then
+        self._manager:openDownloadedBook(file)
+    end
+end
+
 function OPDSBrowser:updateFieldInCatalog(item, name, value)
     CatalogManager.updateCatalogField(item, name, value)
     StateManager.getInstance():markDirty()

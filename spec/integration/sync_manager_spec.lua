@@ -342,6 +342,15 @@ describe("SyncManager", function()
 				browser.pending_syncs[1].metadata)
 		end)
 
+		it("keeps the id the book has in the catalog, to know it is on the device", function()
+			local browser = fill({
+				[SERVER_URL] = page({ book("Dune", BOOKS .. "dune.epub", { id = "urn:uuid:dune" }) }),
+			})
+
+			local LocalLibrary = require("services.local_library_index")
+			assert.equals(LocalLibrary.bookId(SERVER_URL, "urn:uuid:dune"), browser.pending_syncs[1].library_id)
+		end)
+
 		it("takes over the catalog's details and marks the catalog as synced", function()
 			server.raw_names = true
 			server.folder_template = "{Author}"

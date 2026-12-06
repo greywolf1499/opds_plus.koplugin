@@ -24,6 +24,8 @@ describe("DownloadManager", function()
 			["document/documentregistry"] = registry,
 			docsettings = doc_settings,
 			device = device,
+			luasettings = require("support.luasettings"),
+			["ffi/sha2"] = require("support.sha256_stub"),
 			["core.state_manager"] = {
 				getInstance = function()
 					return state
@@ -1336,6 +1338,232 @@ describe("DownloadManager", function()
 				assert.same({ partial }, list)
 				assert.is_false(fs.exists(partial.file))
 			end)
+		end)
+	end)
+
+	describe("the ledger of downloaded books", function()
+		local LocalLibrary, ledger, refreshed
+
+		local function browser_with_refresh(fields)
+			local browser = new_browser(fields)
+			function browser:refreshDownloaded()
+				refreshed = refreshed + 1
+			end
+			return browser
+		end
+
+		before_each(function()
+			LocalLibrary = require("services.local_library_index")
+			ledger = dir .. "/opdsplus_library.lua"
+			LocalLibrary.open(ledger)
+			refreshed = 0
+		end)
+
+		it("records a downloaded book under its link and its id in the catalog, and refreshes the page", function()
+			http:on(URL, { code = 200, body = BODY })
+			local path = dir .. "/Dune.epub"
+
+			assert.is_true(DownloadManager.downloadFile(browser_with_refresh(), path, URL, nil, nil, nil,
+				{ library_id = "id of dune" }))
+
+			assert.equals(path, LocalLibrary.find(nil, { URL }))
+			assert.equals(path, LocalLibrary.find("id of dune"))
+			assert.equals(1, refreshed)
+		end)
+
+		it("records nothing and refreshes nothing when the download fails", function()
+			http:on(URL, { code = 404, status = "HTTP/1.1 404 Not Found" })
+
+			DownloadManager.downloadFile(browser_with_refresh(), dir .. "/Dune.epub", URL, nil, nil, nil,
+				{ library_id = "id of dune" })
+
+			assert.is_nil(LocalLibrary.find("id of dune", { URL }))
+			assert.equals(0, refreshed)
+		end)
+
+		it("leaves recording to KOReader itself for a download made in a subprocess", function()
+			http:on(URL, { code = 200, body = BODY })
+
+			DownloadManager.downloadFile(browser_with_refresh(), dir .. "/Dune.epub", URL, nil, nil, nil,
+				{ library_id = "id of dune", record = false })
+
+			assert.is_nil(LocalLibrary.find("id of dune", { URL }))
+			assert.equals(0, refreshed)
+		end)
+
+		-- Interrupted, so that only what KOReader finds on disk after the subprocess counts: the subprocess
+		-- can't change the ledger of the process that shows the catalog.
+		it("records the books of the queue that arrived, saves the ledger and refreshes the page", function()
+			local browser = browser_with_refresh()
+			browser.downloads = {
+				entry("a.epub", nil, { library_id = "id of a" }),
+				entry("b.epub", { code = 500, status = "HTTP/1.1 500 Internal Server Error" }, { library_id = "id of b" }),
+			}
+			local a = browser.downloads[1]
+			ui.interrupted = true
+
+			DownloadManager.downloadDownloadList(browser)
+
+			assert.equals(a.file, LocalLibrary.find("id of a"))
+			assert.equals(a.file, LocalLibrary.find(nil, { a.url }))
+			assert.is_nil(LocalLibrary.find("id of b"))
+			assert.is_true(fs.exists(ledger))
+			assert.equals(1, refreshed)
+		end)
+
+		it("records the synchronized books, also the ones that were on the device already", function()
+			local browser = browser_with_refresh({ sync = true })
+			local there = entry("there.epub", nil, { library_id = "id of there" })
+			assert(fs.write(there.file, "already here"))
+			local list = { entry("a.epub", nil, { library_id = "id of a" }), there }
+			ui.interrupted = true
+
+			DownloadManager.downloadPendingSyncs(browser, list)
+
+			assert.equals(dir .. "/a.epub", LocalLibrary.find("id of a"))
+			assert.equals(there.file, LocalLibrary.find("id of there"))
+			assert.is_true(fs.exists(ledger))
+			assert.equals(1, refreshed)
+		end)
+	end)
+
+	describe("findDownloaded", function()
+		local LocalLibrary, browser, names
+
+		local function book(fields)
+			local item = {
+				id = "urn:uuid:dune",
+				title = "Dune",
+				author = "Frank Herbert",
+				acquisitions = { { href = URL, type = "application/epub+zip" } },
+			}
+			for key, value in pairs(fields or {}) do
+				item[key] = value
+			end
+			return item
+		end
+
+		-- Where the browser would save the book now: what a download of it gives
+		local function predicted(item, fields)
+			local name = item.author .. " - " .. item.title
+			return DownloadManager.getLocalDownloadPath(new_browser(fields or { settings = browser.settings }),
+				name, "epub", URL, item)
+		end
+
+		local function put(path)
+			assert(fs.mkdirs(path:match("^(.*)/[^/]*$")))
+			assert(fs.write(path, BODY))
+			return path
+		end
+
+		before_each(function()
+			LocalLibrary = require("services.local_library_index")
+			reader_settings.download_dir = dir .. "/books"
+			assert(fs.mkdirs(dir .. "/books"))
+			names = 0
+			browser = new_browser({
+				root_catalog_title = "Library",
+				getFileName = function(self, item)
+					names = names + 1
+					if self.root_catalog_raw_names then
+						return nil
+					end
+					return item.author .. " - " .. item.title
+				end,
+			})
+		end)
+
+		it("finds a book the plugin downloaded, wherever it put it", function()
+			LocalLibrary.open(dir .. "/opdsplus_library.lua")
+			local path = put(dir .. "/elsewhere/renamed.epub")
+			LocalLibrary.record(path, URL)
+
+			assert.equals(path, DownloadManager.findDownloaded(browser, book()))
+		end)
+
+		it("finds a book by its id in the catalog after its link changed", function()
+			LocalLibrary.open(dir .. "/opdsplus_library.lua")
+			local path = put(dir .. "/elsewhere/renamed.epub")
+			LocalLibrary.record(path, HOST .. "/old/link.epub", DownloadManager.bookId(browser, book()))
+
+			assert.equals(path, DownloadManager.findDownloaded(browser, book()))
+		end)
+
+		it("finds a book at the path a download would give it", function()
+			local path = put(predicted(book()))
+
+			assert.equals(path, DownloadManager.findDownloaded(browser, book()))
+			assert.is_nil(DownloadManager.findDownloaded(browser, book({ title = "Children of Dune" })))
+		end)
+
+		it("looks in the folders the subfolder template routes the book into", function()
+			browser.settings.download_folder_template = "{Catalog}/{Author}"
+			local path = put(predicted(book(), { settings = browser.settings, root_catalog_title = "Library" }))
+
+			assert.equals(dir .. "/books/Library/Frank Herbert/Frank Herbert - Dune.epub", path)
+			assert.equals(path, DownloadManager.findDownloaded(browser, book()))
+		end)
+
+		it("looks in the sync folder too", function()
+			browser.settings.sync_dir = dir .. "/sync"
+			local path = put(predicted(book(), { sync = true, settings = browser.settings }))
+
+			assert.equals(dir .. "/sync/Frank Herbert - Dune.epub", path)
+			assert.equals(path, DownloadManager.findDownloaded(browser, book()))
+		end)
+
+		it("finds the book in any of its formats", function()
+			local item = book({ acquisitions = {
+				{ href = HOST .. "/download/dune.pdf", type = "application/pdf" },
+				{ href = URL, type = "application/epub+zip" },
+			} })
+			local path = put(predicted(item))
+
+			assert.equals(path, DownloadManager.findDownloaded(browser, item))
+		end)
+
+		it("does not guess the name for a catalog whose books keep the server's file names", function()
+			put(predicted(book()))
+			browser.root_catalog_raw_names = true
+
+			assert.is_nil(DownloadManager.findDownloaded(browser, book()))
+		end)
+
+		it("is nil for entries that are not books, and for streams and loans", function()
+			put(predicted(book()))
+
+			assert.is_nil(DownloadManager.findDownloaded(browser, { title = "Shelf", url = HOST .. "/shelf" }))
+			assert.is_nil(DownloadManager.findDownloaded(browser, book({ acquisitions = {} })))
+			assert.is_nil(DownloadManager.findDownloaded(browser, book({ acquisitions = {
+				{ href = HOST .. "/stream/{pageNumber}", type = "image/jpeg", count = 12 },
+				{ type = "borrow" },
+			} })))
+		end)
+
+		it("works it out once per page, and again after a download or when asked afresh", function()
+			LocalLibrary.open(dir .. "/opdsplus_library.lua")
+			local item = book()
+			assert.is_nil(DownloadManager.findDownloaded(browser, item))
+			assert.is_nil(DownloadManager.findDownloaded(browser, item))
+			assert.equals(1, names)
+
+			local path = put(predicted(item))
+			assert.equals(path, DownloadManager.findDownloaded(browser, item, true))
+			assert(os.remove(path))
+			LocalLibrary.record(put(dir .. "/other.epub"), HOST .. "/other.epub")
+
+			assert.is_nil(DownloadManager.findDownloaded(browser, item))
+		end)
+	end)
+
+	describe("bookId", function()
+		it("is the id of the book in the open catalog", function()
+			local LocalLibrary = require("services.local_library_index")
+			local browser = new_browser()
+
+			assert.equals(LocalLibrary.bookId(CATALOG, "urn:uuid:dune"),
+				DownloadManager.bookId(browser, { id = "urn:uuid:dune" }))
+			assert.is_nil(DownloadManager.bookId(browser, { title = "No id" }))
 		end)
 	end)
 
