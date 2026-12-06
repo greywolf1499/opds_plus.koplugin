@@ -94,13 +94,52 @@ local function readBookProps(file)
 	return ok and props or nil
 end
 
--- Save the description a catalog gave for a book as KOReader custom book metadata, so that it shows in
--- Book information. A description the book carries itself is kept, and so is any custom metadata.
+local function hasText(value)
+	return type(value) == "string" and value:find("%S") ~= nil
+end
+
+-- A series index as KOReader keeps it: a number, from plain decimal digits only
+local function seriesIndex(value)
+	if type(value) == "number" then
+		return value >= 0 and value < math.huge and value or nil
+	end
+	local digits = type(value) == "string" and value:match("^%s*(%d+%.?%d*)%s*$")
+	return digits and not digits:find("%.$") and tonumber(digits) or nil
+end
+
+local function sameSeries(a, b)
+	return util.trim(a):lower() == util.trim(b):lower()
+end
+
+-- What the book lacks of what the catalog says about it
+local function missingProps(props, metadata)
+	local custom = {}
+	if hasText(metadata.description) and not hasText(props.description) then
+		custom.description = metadata.description
+	end
+	if hasText(metadata.series) then
+		local series, index = util.trim(metadata.series), seriesIndex(metadata.series_index)
+		if not hasText(props.series) then
+			custom.series, custom.series_index = series, index
+		elseif props.series_index == nil and index and sameSeries(props.series, series) then
+			custom.series_index = index
+		end
+	end
+	if hasText(metadata.language) and not hasText(props.language) then
+		custom.language = util.trim(metadata.language)
+	end
+	return custom
+end
+
+-- Save what a catalog says about a book (description, series and its index, language) as KOReader custom
+-- book metadata, so that it shows in Book information. Only fields the book leaves blank are filled, and a
+-- book that has custom metadata already, which the reader may have edited, is left alone.
 -- @param file string Path of the downloaded book
--- @param description string|nil Plain text description
--- @return boolean True if the description was saved
-function DownloadManager.saveDescription(file, description)
-	if type(description) ~= "string" or not description:find("%S") then
+-- @param metadata table|nil Plain text description, series, series_index and language
+-- @return boolean True if anything was saved
+function DownloadManager.saveCatalogMetadata(file, metadata)
+	if type(metadata) ~= "table" or not (hasText(metadata.description) or hasText(metadata.series)
+		or hasText(metadata.language)) then
 		return false
 	end
 	local ok, saved = pcall(function()
@@ -108,16 +147,20 @@ function DownloadManager.saveDescription(file, description)
 			return false
 		end
 		local props = readBookProps(file)
-		if not props or (type(props.description) == "string" and props.description:find("%S")) then
+		if not props then
+			return false
+		end
+		local custom = missingProps(props, metadata)
+		if next(custom) == nil then
 			return false
 		end
 		local custom_settings = DocSettings.openSettingsFile()
 		custom_settings:saveSetting("doc_props", props) -- KOReader keeps a copy of the original properties
-		custom_settings:saveSetting("custom_props", { description = description })
+		custom_settings:saveSetting("custom_props", custom)
 		return custom_settings:flushCustomMetadata(file) == true
 	end)
 	if not ok then
-		logger.warn("DownloadManager:saveDescription: could not save the description of", file, saved)
+		logger.warn("DownloadManager:saveCatalogMetadata: could not save the catalog metadata of", file, saved)
 	end
 	return ok and saved
 end
@@ -129,7 +172,8 @@ end
 -- @param username string|nil Optional HTTP auth username
 -- @param password string|nil Optional HTTP auth password
 -- @param caller_callback function|nil Callback function on success
--- @param options table|nil Optional extras: description (plain text from the catalog entry, saved with the book)
+-- @param options table|nil Optional extras: description (plain text from the catalog entry) and metadata
+--   (series, series_index, language; see CatalogUtils.getBookMetadata), saved with the book; basic_auth_origin
 -- @return boolean True if download succeeded
 function DownloadManager.downloadFile(browser, local_path, remote_url, username, password, caller_callback, options)
 	logger.dbg("Downloading file", local_path, "from", remote_url)
@@ -192,9 +236,13 @@ function DownloadManager.downloadFile(browser, local_path, remote_url, username,
 
 	if code == 200 then
 		logger.dbg("File downloaded to", local_path)
-		local save_description = not browser.settings or browser.settings.save_book_description ~= false
-		if save_description and options and options.description then
-			DownloadManager.saveDescription(local_path, options.description)
+		local save_metadata = not browser.settings or browser.settings.save_book_description ~= false
+		if save_metadata and options and (options.description or options.metadata) then
+			local metadata = { description = options.description }
+			for key, value in pairs(options.metadata or {}) do
+				metadata[key] = value
+			end
+			DownloadManager.saveCatalogMetadata(local_path, metadata)
 		end
 		if caller_callback then
 			caller_callback(local_path)
@@ -279,7 +327,7 @@ function DownloadManager.downloadDownloadList(browser)
 		local dl = {}
 		for _, item in ipairs(browser.downloads) do
 			if DownloadManager.downloadFile(browser, item.file, item.url, item.username, item.password, nil,
-				{ description = item.info, basic_auth_origin = item.basic_auth_origin or false }) then
+				{ description = item.info, metadata = item.metadata, basic_auth_origin = item.basic_auth_origin or false }) then
 				dl[item.file] = true
 			end
 		end
@@ -339,7 +387,7 @@ function DownloadManager.downloadPendingSyncs(browser, dl_list)
 						table.insert(dupe_list, item)
 					else
 						if DownloadManager.downloadFile(browser, item.file, item.url, item.username, item.password, nil,
-							{ description = item.info, basic_auth_origin = item.catalog or false }) then
+							{ description = item.info, metadata = item.metadata, basic_auth_origin = item.catalog or false }) then
 							dl[item.file] = true
 						end
 					end
@@ -405,7 +453,7 @@ end
 
 -- Add item to download queue
 -- @param browser table OPDSBrowser instance
--- @param download_item table Item with file, url, username, password, info, catalog
+-- @param download_item table Item with file, url, username, password, info (description), metadata, catalog
 function DownloadManager.addToDownloadQueue(browser, download_item)
 	download_item.basic_auth_origin = RequestHeaders.originKey(browser.root_catalog_url) or false
 	table.insert(browser.downloads, download_item)

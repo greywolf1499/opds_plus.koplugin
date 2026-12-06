@@ -328,6 +328,17 @@ describe("SyncManager", function()
 			}, browser.pending_syncs)
 		end)
 
+		it("keeps the series and language of a book to save with it", function()
+			local browser = fill({
+				[SERVER_URL] = page({ book("Dune", BOOKS .. "dune.epub", {
+					series = "Dune Chronicles", series_index = "1", language = "en",
+				}) }),
+			})
+
+			assert.same({ series = "Dune Chronicles", series_index = "1", language = "en" },
+				browser.pending_syncs[1].metadata)
+		end)
+
 		it("takes over the catalog's details and marks the catalog as synced", function()
 			server.raw_names = true
 

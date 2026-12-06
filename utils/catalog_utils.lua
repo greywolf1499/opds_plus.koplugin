@@ -348,4 +348,16 @@ function CatalogUtils.getDescription(entry)
 	return util.htmlToPlainTextIfHtml(content)
 end
 
+--- The series, series index and language of a book, to save with its download; the description is
+-- getDescription's
+-- @param item table Book item
+-- @return table|nil { series, series_index, language } with only what the item has, nil when it has none
+function CatalogUtils.getBookMetadata(item)
+	local metadata = {}
+	metadata.series = trimmed(item.series)
+	metadata.series_index = metadata.series and trimmed(item.series_index)
+	metadata.language = trimmed(item.language)
+	return next(metadata) and metadata or nil
+end
+
 return CatalogUtils

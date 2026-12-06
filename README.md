@@ -252,9 +252,10 @@ Evicted covers are decoded again from the disk cache, or fetched again if disk c
 This is not a limit on KOReader's total RAM use.
 
 #### Downloads
-- **Save description with downloads** (new in 1.3.0):
-  - Enabled (default): the description a catalog gives for a book is saved with the downloaded file, so it shows in KOReader's **Book information**. A description the book already has, or one you edited yourself, is never replaced.
-  - KOReader marks a description saved this way with its pencil icon, like any customized property. To remove it from a book, long-press the description in **Book information** and tap **Reset custom**.
+- **Save catalog metadata with downloads** (new in 1.3.0; series and language since 1.7.0):
+  - Enabled (default): the description, the series and the book's number in it, and the language a catalog gives for a book are saved with the downloaded file, so they show in KOReader's **Book information** and its series and language views. Only what the book leaves blank is filled: a description, series or language the book already has is never replaced. When the book names the same series without a number, only the catalog's number is added. A book you have already edited in **Book information** is left alone.
+  - The series number is saved only when it is a plain number, such as `3` or `2.5`, which is how KOReader keeps it.
+  - KOReader marks a property saved this way with its pencil icon, like any customized property. To remove one from a book, long-press it in **Book information** and tap **Reset custom**.
   - Disabled: downloaded books are left as the server delivers them.
 
 #### Updates (new in 1.4.0)

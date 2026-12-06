@@ -413,10 +413,10 @@ local function downloadsGroup(plugin)
 		sub_item_table = {
 			toggleItem(plugin, {
 				key = "save_book_description",
-				text = _("Save description with downloads"),
+				text = _("Save catalog metadata with downloads"),
 				default_on = true,
-				on_text = _("Descriptions will be saved with downloaded books."),
-				off_text = _("Descriptions will no longer be saved with downloaded books."),
+				on_text = _("The description, series and language a catalog gives will be saved with downloaded books."),
+				off_text = _("Catalog metadata will no longer be saved with downloaded books."),
 			}),
 		},
 	}

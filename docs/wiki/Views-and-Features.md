@@ -39,9 +39,11 @@ its name and number match the series field. Rating/tags and the story text remai
 prose, later in the description, or with different metadata is kept. The same text is used in download
 information and when saving a new description. Existing downloaded-book descriptions are not rewritten.
 
-- **Downloads → Save description with downloads** (on by default) saves the catalog's description with the file, so it
-  shows in KOReader's **Book information**. A description the book already has, or one you edited, is never
-  replaced. To remove a saved one, long-press it in **Book information** and tap **Reset custom**.
+- **Downloads → Save catalog metadata with downloads** (on by default) saves the catalog's description, series (with
+  the book's number in it) and language with the file, so they show in KOReader's **Book information**. Only what the
+  book leaves blank is filled, and a book you edited is left alone. A series number is saved only when it is a plain
+  number such as `3` or `2.5`. To remove a saved property, long-press it in **Book information** and tap **Reset
+  custom**.
 - **Use server filenames** (in a catalog's **Edit** dialog) keeps the server's file name instead of
   "Author - Title".
 

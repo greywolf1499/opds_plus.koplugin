@@ -234,7 +234,7 @@ describe("DownloadManager", function()
 		end)
 	end)
 
-	describe("saveDescription", function()
+	describe("saveCatalogMetadata", function()
 		local FILE = "/books/Dune.epub"
 		local props, document
 
@@ -247,7 +247,7 @@ describe("DownloadManager", function()
 		end)
 
 		it("saves it as custom metadata, keeping the properties of the book as the original ones", function()
-			local saved = DownloadManager.saveDescription(FILE, "A desert planet.")
+			local saved = DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." })
 
 			assert.is_true(saved)
 			assert.same({ description = "A desert planet." }, doc_settings.saved[FILE].custom_props)
@@ -259,7 +259,7 @@ describe("DownloadManager", function()
 		it("loads only the metadata of a book KOReader lays out itself", function()
 			document = book_document(props, true)
 
-			assert.is_true(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_true(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 
 			assert.same({ false }, document.loads)
 			assert.is_nil(doc_settings.saved[FILE].doc_props.pages)
@@ -269,7 +269,7 @@ describe("DownloadManager", function()
 			document = book_document(props, true)
 			document.loadable = false
 
-			assert.is_false(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 
 			assert.is_nil(doc_settings.saved[FILE])
 			assert.is_true(document.closed)
@@ -277,9 +277,10 @@ describe("DownloadManager", function()
 
 		it("ignores a description that is not text, or is blank", function()
 			for _, description in ipairs({ 42, "", "  \n\t " }) do
-				assert.is_false(DownloadManager.saveDescription(FILE, description))
+				assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = description }))
 			end
-			assert.is_false(DownloadManager.saveDescription(FILE, nil))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, {}))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, nil))
 
 			assert.same({}, doc_settings.saved)
 			assert.same({}, registry.calls)
@@ -288,7 +289,7 @@ describe("DownloadManager", function()
 		it("leaves a book with custom metadata of its own alone", function()
 			doc_settings.has_custom_metadata[FILE] = true
 
-			assert.is_false(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 
 			assert.same({}, doc_settings.saved)
 		end)
@@ -296,7 +297,7 @@ describe("DownloadManager", function()
 		it("keeps the description the book carries", function()
 			props.description = "Written by the publisher."
 
-			assert.is_false(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 
 			assert.same({}, doc_settings.saved)
 		end)
@@ -304,7 +305,7 @@ describe("DownloadManager", function()
 		it("does replace a description of the book that is blank", function()
 			props.description = "  "
 
-			assert.is_true(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_true(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 		end)
 
 		it("does not open a file KOReader has no provider for", function()
@@ -312,13 +313,13 @@ describe("DownloadManager", function()
 				error("must not be called")
 			end
 
-			assert.is_false(DownloadManager.saveDescription("/books/Dune.xyz", "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata("/books/Dune.xyz", { description = "A desert planet." }))
 		end)
 
 		it("does nothing when the book can't be opened", function()
 			registry.open_document = function() end
 
-			assert.is_false(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 
 			assert.same({}, doc_settings.saved)
 		end)
@@ -328,7 +329,7 @@ describe("DownloadManager", function()
 				error("corrupt")
 			end
 
-			assert.is_false(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 
 			assert.is_true(document.closed)
 		end)
@@ -336,15 +337,82 @@ describe("DownloadManager", function()
 		it("reports it when KOReader couldn't write the metadata", function()
 			doc_settings.flush_result = nil
 
-			assert.is_false(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 		end)
 
 		it("never raises, whatever goes wrong while saving, and logs it", function()
 			doc_settings.flush_error = "disk full"
 
-			assert.is_false(DownloadManager.saveDescription(FILE, "A desert planet."))
+			assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { description = "A desert planet." }))
 
-			assert.is_true(require("logger").logged("warn", "could not save the description"))
+			assert.is_true(require("logger").logged("warn", "could not save the catalog metadata"))
+		end)
+
+		describe("with the series and language of the catalog", function()
+			local CATALOG_META = { series = "Dune Chronicles", series_index = "3", language = "en" }
+
+			it("saves what the book lacks, the index as a number as KOReader keeps it", function()
+				assert.is_true(DownloadManager.saveCatalogMetadata(FILE, CATALOG_META))
+
+				assert.same({ series = "Dune Chronicles", series_index = 3, language = "en" },
+					doc_settings.saved[FILE].custom_props)
+			end)
+
+			it("keeps a fractional index", function()
+				assert.is_true(DownloadManager.saveCatalogMetadata(FILE, { series = "Dune", series_index = "2.5" }))
+
+				assert.equals(2.5, doc_settings.saved[FILE].custom_props.series_index)
+			end)
+
+			it("saves the series without an index that is not a plain number", function()
+				for _, index in ipairs({ "IV", "0x10", "1e3", "-2", "nan", "3.", 7 }) do
+					doc_settings.saved = {}
+
+					assert.is_true(DownloadManager.saveCatalogMetadata(FILE, { series = "Dune", series_index = index }))
+
+					local expected = index == 7 and 7 or nil
+					assert.equals(expected, doc_settings.saved[FILE].custom_props.series_index, tostring(index))
+					assert.equals("Dune", doc_settings.saved[FILE].custom_props.series)
+				end
+			end)
+
+			it("keeps the series and language the book carries", function()
+				props.series, props.series_index, props.language = "Children of Dune", 2, "fr"
+
+				assert.is_false(DownloadManager.saveCatalogMetadata(FILE, CATALOG_META))
+
+				assert.same({}, doc_settings.saved)
+			end)
+
+			it("adds only the index to a book of the same series that has none", function()
+				props.series = "dune chronicles "
+
+				assert.is_true(DownloadManager.saveCatalogMetadata(FILE, { series = "Dune Chronicles", series_index = "3" }))
+
+				assert.same({ series_index = 3 }, doc_settings.saved[FILE].custom_props)
+			end)
+
+			it("never gives a book of another series the catalog's index", function()
+				props.series = "Children of Dune"
+
+				assert.is_false(DownloadManager.saveCatalogMetadata(FILE, { series = "Dune Chronicles", series_index = "3" }))
+			end)
+
+			it("fills each blank field on its own", function()
+				props.description, props.language = "Written by the publisher.", "  "
+
+				assert.is_true(DownloadManager.saveCatalogMetadata(FILE, {
+					description = "A desert planet.", series = "Dune Chronicles", language = "en",
+				}))
+
+				assert.same({ series = "Dune Chronicles", language = "en" }, doc_settings.saved[FILE].custom_props)
+			end)
+
+			it("leaves a book with custom metadata of its own alone", function()
+				doc_settings.has_custom_metadata[FILE] = true
+
+				assert.is_false(DownloadManager.saveCatalogMetadata(FILE, CATALOG_META))
+			end)
 		end)
 	end)
 
@@ -609,6 +677,32 @@ describe("DownloadManager", function()
 				assert.same({ description = "A desert planet." }, doc_settings.saved[target].custom_props)
 			end)
 
+			it("saves the series and language of the catalog with it", function()
+				DownloadManager.downloadFile(browser, target, URL, nil, nil, nil, {
+					description = "A desert planet.",
+					metadata = { series = "Dune Chronicles", series_index = "1", language = "en" },
+				})
+
+				assert.same({ description = "A desert planet.", series = "Dune Chronicles", series_index = 1, language = "en" },
+					doc_settings.saved[target].custom_props)
+			end)
+
+			it("saves the series and language without a description", function()
+				DownloadManager.downloadFile(browser, target, URL, nil, nil, nil, { metadata = { language = "en" } })
+
+				assert.same({ language = "en" }, doc_settings.saved[target].custom_props)
+			end)
+
+			it("saves none of the catalog's metadata when the setting is off", function()
+				browser.settings.save_book_description = false
+
+				DownloadManager.downloadFile(browser, target, URL, nil, nil, nil, {
+					description = "A desert planet.", metadata = { series = "Dune Chronicles" },
+				})
+
+				assert.same({}, doc_settings.saved)
+			end)
+
 			it("does not when the setting is off", function()
 				browser.settings.save_book_description = false
 
@@ -681,6 +775,17 @@ describe("DownloadManager", function()
 			ui:run_scheduled()
 
 			assert.same({ description = "A desert planet." }, doc_settings.saved[target].custom_props)
+		end)
+
+		it("hands the series and language on to the download", function()
+			registry.open_document = function()
+				return book_document({ title = "Dune" })
+			end
+
+			DownloadManager.checkDownloadFile(browser, target, URL, nil, nil, nil, { metadata = { series = "Dune" } })
+			ui:run_scheduled()
+
+			assert.same({ series = "Dune" }, doc_settings.saved[target].custom_props)
 		end)
 
 		it("captures credential provenance before a delayed download and later catalog navigation", function()
@@ -795,6 +900,21 @@ describe("DownloadManager", function()
 			assert.equals("pw", http.requests[2].password)
 			assert.same({ description = "About A" }, doc_settings.saved[a.file].custom_props)
 			assert.is_nil(doc_settings.saved[dir .. "/b.epub"])
+		end)
+
+		it("saves the series and language each queued book was added with", function()
+			registry.open_document = function()
+				return book_document({ title = "Dune" })
+			end
+			local a = entry("a.epub", nil, {
+				info = "About A", metadata = { series = "Dune", series_index = "2" }, basic_auth_origin = HOST,
+			})
+			browser.downloads = { a }
+
+			DownloadManager.downloadDownloadList(browser)
+
+			assert.same({ description = "About A", series = "Dune", series_index = 2 },
+				doc_settings.saved[a.file].custom_props)
 		end)
 
 		it("withholds unproven legacy credentials and explains how to restore authenticated downloads", function()
@@ -983,6 +1103,17 @@ describe("DownloadManager", function()
 
 			assert.equals("ann", http.requests[1].user)
 			assert.same({ description = "About A" }, doc_settings.saved[a.file].custom_props)
+		end)
+
+		it("saves the series and language of each synchronized book", function()
+			registry.open_document = function()
+				return book_document({ title = "Dune" })
+			end
+			local a = entry("a.epub", nil, { metadata = { language = "de" } })
+
+			DownloadManager.downloadPendingSyncs(browser, { a })
+
+			assert.same({ language = "de" }, doc_settings.saved[a.file].custom_props)
 		end)
 
 		describe("when the user cancels", function()

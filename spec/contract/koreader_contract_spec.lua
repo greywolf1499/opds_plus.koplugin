@@ -526,6 +526,29 @@ describe("KOReader contract", function()
 		end)
 	end)
 
+	describe("the book metadata KOReader keeps", function()
+		local bookinfo = read(KOREADER .. "/frontend/apps/filemanager/filemanagerbookinfo.lua")
+			:gsub("%-%-%[(=*)%[.-%]%1%]", ""):gsub("%-%-[^\n]*", "")
+
+		it("lists every property the plugin saves from a catalog", function()
+			local block = bookinfo:match("props%s*=%s*(%b{})")
+			assert.is_string(block, "found no BookInfo.props")
+			local props = {}
+			for prop in block:gmatch("\"([%w_]+)\"") do
+				props[prop] = true
+			end
+			for _, prop in ipairs({ "description", "series", "series_index", "language" }) do
+				assert.is_true(props[prop], prop .. " is no longer a book property")
+			end
+		end)
+
+		it("keeps a series index as a number", function()
+			assert.truthy(bookinfo:find("input_type%s*=%s*prop_key%s*==%s*\"series_index\"%s*and%s*\"number\""))
+			local document = read(KOREADER .. "/frontend/document/document.lua")
+			assert.truthy(document:find("series_index%s*=%s*tonumber%(series_index%)"))
+		end)
+	end)
+
 	describe("the book types KOReader registers", function()
 		-- mimetype -> set of extensions, from every addProvider("ext", "mimetype", ...) of the document providers
 		local function registrations()

@@ -2772,7 +2772,7 @@ local function descsave_steps()
             G_reader_settings:saveSetting("download_dir", dir)
             server = add_server(p, "Mock Descriptions", "/opds/desc")
 
-            local entry = find_menu_entry(p, { "Settings", "Downloads", "Save description with downloads" })
+            local entry = find_menu_entry(p, { "Settings", "Downloads", "Save catalog metadata with downloads" })
             c.check("setting.has_a_menu_entry", entry ~= nil)
             c.check("setting.default_is_on", p:getSetting("save_book_description") == true,
                 p:getSetting("save_book_description"))
@@ -2788,7 +2788,7 @@ local function descsave_steps()
                 c.check("setting.toggles_on", p:getSetting("save_book_description") == true
                     and entry.checked_func() == true)
                 c.check("setting.says_so_when_on", toast_has("will be saved"), toasts[#toasts])
-                close_window_with_text("Descriptions will")
+                close_window_with_text("will be saved")
             end
         end,
         function()
@@ -2799,10 +2799,11 @@ local function descsave_steps()
             local books = count(b)
             c.check("feed.lists_the_books", books == 5, books)
             local item = assert(find_item(b, "Desc Book A"))
-            item.series, item.series_index = "Description Series", "2"
+            item.series, item.series_index, item.language = "Description Series", "2", "fr"
             item.content = "SERIES: Description Series [2]<br />" .. item.content
         end,
-        -- A: html description, the book has none of its own: it is saved as plain text next to the real properties
+        -- A: html description, the book has none of its own: it is saved as plain text next to the real properties,
+        -- with the catalog's series, which the book lacks too, but not its language: the book says "en" itself
         download("A", "Desc Book A", single_format, function(file)
             local meta = custom_metadata(file)
             c.check("A.saves_custom_metadata", meta ~= nil)
@@ -2812,7 +2813,10 @@ local function descsave_steps()
             c.check("A.description_is_plain_text", text:find("bold", 1, true) and text:find("Second paragraph.", 1, true)
                 and not text:find("[<>&]"), text)
             c.check("A.description_has_no_duplicate_series", not text:find("SERIES:", 1, true))
-            c.check("A.only_the_description_is_custom", count_keys(meta.custom) == 1, count_keys(meta.custom))
+            c.check("A.saves_the_series", meta.custom.series == "Description Series" and meta.custom.series_index == 2,
+                tostring(meta.custom.series) .. " #" .. tostring(meta.custom.series_index))
+            c.check("A.keeps_the_language_of_the_book", meta.custom.language == nil, meta.custom.language)
+            c.check("A.saves_nothing_else", count_keys(meta.custom) == 3, count_keys(meta.custom))
             c.check("A.original_title_kept", meta.original.title == TITLE, meta.original.title)
             c.check("A.original_authors_kept", meta.original.authors == AUTHOR, meta.original.authors)
             local BookInfo = require("apps/filemanager/filemanagerbookinfo")
@@ -2820,6 +2824,9 @@ local function descsave_steps()
             local shown = fm.bookinfo:getDocProps(file)
             c.check("A.book_information_shows_it", shown.description == text and shown.title == TITLE
                 and shown.authors == AUTHOR, tostring(shown.description) .. " / " .. tostring(shown.title))
+            c.check("A.book_information_shows_the_series", shown.series == "Description Series"
+                and shown.series_index == 2 and shown.language == "en",
+                tostring(shown.series) .. " #" .. tostring(shown.series_index) .. " / " .. tostring(shown.language))
             file_a = file
         end),
         -- what the reader sees: the Book information page lists the description (marked as customized)
@@ -2904,12 +2911,12 @@ local function descsave_steps()
             file:write("%PDF-1.4\nthis is not a pdf\n")
             file:close()
             for name, path in pairs(fixtures) do
-                local ok, saved = pcall(DownloadManager.saveDescription, path, "Some description.")
+                local ok, saved = pcall(DownloadManager.saveCatalogMetadata, path, { description = "Some description." })
                 c.check("unreadable." .. name .. ".does_not_throw", ok, saved)
                 c.check("unreadable." .. name .. ".saves_nothing", saved == false and custom_metadata(path) == nil, saved)
             end
             -- Nothing to save for a blank description
-            local ok, saved = pcall(DownloadManager.saveDescription, file_a, "  \n ")
+            local ok, saved = pcall(DownloadManager.saveCatalogMetadata, file_a, { description = "  \n " })
             c.check("unreadable.blank_text_is_ignored", ok and saved == false, saved)
         end,
         -- D: queued, then downloaded in a subprocess through the Downloads list
