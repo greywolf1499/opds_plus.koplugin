@@ -26,6 +26,7 @@ describe("CatalogUtils", function()
 				raw_names = true,
 				headers = headers,
 				sync = false,
+				cache_offline = true,
 			})
 			assert.same({
 				text = "My Library",
@@ -37,6 +38,7 @@ describe("CatalogUtils", function()
 				headers = headers,
 				searchable = false,
 				sync = false,
+				cache_offline = true,
 			}, entry)
 		end)
 
@@ -668,6 +670,91 @@ describe("CatalogUtils", function()
 					content = content, series = "Dune", series_index = "3",
 				}))
 			end
+		end)
+	end)
+	describe("keepsOfflineCopies", function()
+		local CATALOG = "https://library.example.org/opds"
+		local cases = {
+			{ "a public catalog", { url = CATALOG }, true },
+			{ "a catalog with a username", { url = CATALOG, username = "reader" }, false },
+			{ "a catalog with a password", { url = CATALOG, password = "pw" }, false },
+			{ "a catalog with custom headers", { url = CATALOG, headers = { { name = "X-Key", value = "k" } } }, false },
+			{ "a catalog with an empty list of headers", { url = CATALOG, headers = {} }, true },
+			{ "a catalog with empty credentials", { url = CATALOG, username = "", password = "" }, true },
+			{ "a private catalog that opted in", { url = CATALOG, username = "reader", cache_offline = true }, true },
+			{ "a public catalog that opted out", { url = CATALOG, cache_offline = false }, false },
+			{ "nothing", nil, false },
+		}
+		for _, case in ipairs(cases) do
+			it((case[3] and "allows " or "refuses ") .. case[1], function()
+				assert.equals(case[3], CatalogUtils.keepsOfflineCopies(case[2]))
+			end)
+		end
+	end)
+
+	describe("itemsSignature", function()
+		local function page()
+			local items = {
+				{
+					text = "A Book - Ann", title = "A Book", author = "Ann", url = nil,
+					cover_url = "https://example.org/cover/1.jpg", content = "About it",
+					acquisitions = {
+						{ type = "application/epub+zip", href = "https://example.org/dl/1.epub" },
+						{ type = "application/vnd.comicbook+zip", href = "https://example.org/pse/1/{pageNumber}",
+							count = 20, last_read = 3 },
+					},
+				},
+				{ text = "More", url = "https://example.org/opds/more" },
+			}
+			items.hrefs = { next = "https://example.org/opds?page=2", self = "https://example.org/opds" }
+			return items
+		end
+
+		before_each(function()
+			helper.stub("ffi/sha2", require("support.sha256_stub"))
+		end)
+
+		it("is the same for the same page and a short hash", function()
+			assert.equals(CatalogUtils.itemsSignature(page()), CatalogUtils.itemsSignature(page()))
+			assert.equals(64, #CatalogUtils.itemsSignature(page()))
+		end)
+
+		local changes = {
+			{ "a title", function(items) items[1].text = "A Book (2nd ed.) - Ann" end },
+			{ "an author", function(items) items[1].author = "Bob" end },
+			{ "a cover", function(items) items[1].cover_url = "https://example.org/cover/1b.jpg" end },
+			{ "a description", function(items) items[1].content = "About it, revised" end },
+			{ "a download link", function(items) items[1].acquisitions[1].href = "https://example.org/dl/1b.epub" end },
+			{ "a format", function(items) items[1].acquisitions[1].type = "application/pdf" end },
+			{ "reading progress", function(items) items[1].acquisitions[2].last_read = 4 end },
+			{ "a navigation link", function(items) items[2].url = "https://example.org/opds/other" end },
+			{ "the order", function(items) items[1], items[2] = items[2], items[1] end },
+			{ "a new entry", function(items) items[3] = { text = "New" } end },
+			{ "the next page", function(items) items.hrefs.next = "https://example.org/opds?page=2&v=2" end },
+			{ "a field moved to the next one", function(items)
+				items[1].title, items[1].author = "A BookAnn", ""
+			end },
+		}
+		for _, case in ipairs(changes) do
+			it("changes with " .. case[1], function()
+				local items = page()
+				case[2](items)
+				assert.are_not.equal(CatalogUtils.itemsSignature(page()), CatalogUtils.itemsSignature(items))
+			end)
+		end
+
+		it("ignores what the page does not show (feed times, ids, other links)", function()
+			local items = page()
+			items[1].updated = "2026-11-02T10:00:00Z"
+			items[1].id = "urn:uuid:changed"
+			items.hrefs.self = "https://example.org/opds?ts=2"
+			assert.equals(CatalogUtils.itemsSignature(page()), CatalogUtils.itemsSignature(items))
+		end)
+
+		it("handles an empty page and descriptions that are not text", function()
+			assert.equals(64, #CatalogUtils.itemsSignature({}))
+			assert.equals(64, #CatalogUtils.itemsSignature(nil))
+			assert.equals(64, #CatalogUtils.itemsSignature({ { text = "x", content = { type = "xhtml" } } }))
 		end)
 	end)
 end)

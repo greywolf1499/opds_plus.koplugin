@@ -210,6 +210,20 @@ describe("CatalogManager", function()
 			assert.is_nil(servers[1].folder_template)
 		end)
 
+		it("stores whether pages of the catalog are kept for browsing without Wi-Fi, where nil means by default", function()
+			for _, choice in ipairs({ true, false }) do
+				local servers, menu = library({})
+
+				CatalogManager.editCatalogFromInput(servers, menu, dialogFields({ [10] = choice }))
+
+				assert.equals(choice, servers[1].cache_offline)
+				assert.equals(choice, menu[2].cache_offline)
+			end
+			local servers, menu = library({})
+			CatalogManager.editCatalogFromInput(servers, menu, dialogFields())
+			assert.is_nil(servers[1].cache_offline)
+		end)
+
 		it("describes the new catalog in the menu like a menu built from the saved list", function()
 			local servers, menu = library({})
 
@@ -1113,6 +1127,7 @@ describe("CatalogManager", function()
 				raw_names = true,
 				sync = true,
 				folder_template = "",
+				cache_offline = true,
 				last_download = "https://example.org/book/9",
 				is_default = true,
 			}
@@ -1127,6 +1142,7 @@ describe("CatalogManager", function()
 				raw_names = true,
 				sync = true,
 				folder_template = "",
+				cache_offline = true,
 			}, CatalogManager.duplicateCatalog(original()))
 		end)
 

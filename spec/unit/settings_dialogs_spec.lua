@@ -3,7 +3,7 @@ local ui_stub = require("support.ui")
 
 -- Every dialog behind a setting reports a change, so the menu under it can show the new value.
 describe("SettingsDialogs", function()
-	local SettingsDialogs, ui, plugin, changes
+	local SettingsDialogs, ui, plugin, changes, cleared
 
 	local function on_change()
 		changes = changes + 1
@@ -34,6 +34,11 @@ describe("SettingsDialogs", function()
 		ui = ui_stub.new()
 		local stubs = ui.stubs
 		stubs["services.image_loader"] = { clearCache = function() end }
+		cleared = 0
+		stubs["services.feed_cache"] = {
+			clear = function() cleared = cleared + 1 end,
+			stats = function() return { count = 3, bytes = 3 * 1024 * 1024 } end,
+		}
 		SettingsDialogs = helper.load("ui.dialogs.settings_dialogs", stubs)
 		changes = 0
 		plugin = {
@@ -120,6 +125,28 @@ describe("SettingsDialogs", function()
 		assert.equals(128, plugin.settings.cover_cache_max_mb)
 		assert.equals(45, plugin.settings.cover_cache_ttl_minutes)
 		assert.equals(2, changes)
+	end)
+
+	it("reports the size limit of the offline copies", function()
+		SettingsDialogs.showFeedCacheSizeDialog(plugin, on_change)
+		local spin = ui:last()
+		assert.equals(10, spin.value)
+		assert.equals(1, spin.value_min)
+		assert.equals(200, spin.value_max)
+		apply(25)
+		assert.equals(25, plugin.settings.feed_cache_max_mb)
+		assert.equals(1, changes)
+	end)
+
+	it("clears the offline copies, saying how much space that freed unless asked to be quiet", function()
+		SettingsDialogs.clearFeedCache()
+		assert.equals(1, cleared)
+		assert.truthy(ui:last().text:find("3 MB", 1, true))
+
+		local shown = #ui.shown
+		SettingsDialogs.clearFeedCache(true)
+		assert.equals(2, cleared)
+		assert.equals(shown, #ui.shown)
 	end)
 
 	it("works without anyone to report to", function()

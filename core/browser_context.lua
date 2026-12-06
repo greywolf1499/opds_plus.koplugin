@@ -2,10 +2,26 @@
 -- Centralizes creation of context objects passed to navigation and parsing functions
 -- This eliminates repeated context building code (DRY principle)
 
+local Constants = require("models.constants")
+local CatalogUtils = require("utils.catalog_utils")
 local Result = require("utils.result")
 local RequestHeaders = require("utils.request_headers")
 
 local BrowserContext = {}
+
+--- Where pages of a catalog are saved: { catalog = <its URL>, max_bytes = <size of all copies> }, or nil
+-- when saving is off or the catalog's pages are not kept (CatalogUtils.keepsOfflineCopies)
+-- @param settings table|nil Plugin settings (feed_cache_enabled, feed_cache_max_mb)
+-- @param catalog table|nil The catalog: url, username, password, headers, cache_offline
+function BrowserContext.feedCache(settings, catalog)
+	if type(catalog) ~= "table" or type(catalog.url) ~= "string"
+		or (settings and settings.feed_cache_enabled == false) or not CatalogUtils.keepsOfflineCopies(catalog) then
+		return nil
+	end
+	local mb = tonumber(settings and settings.feed_cache_max_mb)
+	if not mb or mb <= 0 then mb = Constants.FEED_CACHE.DEFAULT_MAX_MB end
+	return { catalog = catalog.url, max_bytes = math.floor(mb * 1024 * 1024) }
+end
 
 --- Create a parsing/navigation context from browser state
 -- This context is passed to NavigationHandler and FeedFetcher functions
@@ -38,6 +54,15 @@ function BrowserContext.fromBrowser(browser)
 		username = browser.root_catalog_username,
 		password = browser.root_catalog_password,
 		basic_auth_origin = RequestHeaders.originKey(browser.root_catalog_url) or false,
+
+		-- Saved copies of the catalog's pages
+		feed_cache = BrowserContext.feedCache(browser.settings, {
+			url = browser.root_catalog_url,
+			username = browser.root_catalog_username,
+			password = browser.root_catalog_password,
+			headers = browser.root_catalog_headers,
+			cache_offline = browser.root_catalog_cache_offline,
+		}),
 	}
 end
 

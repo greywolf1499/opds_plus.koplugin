@@ -7,6 +7,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local SpinWidget = require("ui/widget/spinwidget")
 local UIManager = require("ui/uimanager")
 local Constants = require("models.constants")
+local FeedCache = require("services.feed_cache")
 local ImageLoader = require("services.image_loader")
 local _ = require("gettext")
 local T = require("ffi/util").template
@@ -499,6 +500,42 @@ function SettingsDialogs.showDownloadFolderTemplateDialog(plugin, on_change)
 end
 
 --- Clear disk cover cache
+--- Show the size limit of the offline copies of catalog pages
+-- @param plugin table Plugin instance
+-- @param on_change function|nil Called after a new size is saved
+function SettingsDialogs.showFeedCacheSizeDialog(plugin, on_change)
+	UIManager:show(SpinWidget:new {
+		title_text = _("Offline copies size"),
+		info_text = _("The most disk space the saved catalog pages may use. The pages opened longest ago are removed first."),
+		value = plugin:getSetting("feed_cache_max_mb") or Constants.FEED_CACHE.DEFAULT_MAX_MB,
+		value_min = Constants.FEED_CACHE.MIN_MAX_MB,
+		value_max = Constants.FEED_CACHE.MAX_MAX_MB,
+		value_step = 1,
+		value_hold_step = 10,
+		unit = "MB",
+		ok_text = _("Apply"),
+		default_value = Constants.FEED_CACHE.DEFAULT_MAX_MB,
+		callback = function(spin)
+			plugin:saveSetting("feed_cache_max_mb", spin.value)
+			changed(on_change)
+		end,
+	})
+end
+
+--- Remove every saved catalog page
+-- @param quiet boolean|nil Say nothing (the caller tells the user)
+function SettingsDialogs.clearFeedCache(quiet)
+	local bytes = FeedCache.stats().bytes
+	FeedCache.clear()
+	if quiet then
+		return
+	end
+	UIManager:show(InfoMessage:new {
+		text = T(_("Offline copies removed (%1 MB freed)."), string.format("%.1f", bytes / 1024 / 1024):gsub("%.0$", "")),
+		timeout = 2,
+	})
+end
+
 function SettingsDialogs.clearCoverCache()
 	ImageLoader.clearCache()
 	UIManager:show(InfoMessage:new {

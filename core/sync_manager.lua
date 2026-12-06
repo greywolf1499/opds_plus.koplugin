@@ -197,6 +197,8 @@ function SyncManager.fillPendingSyncs(browser, server)
 	browser.root_catalog_title     = server.title
 	browser.root_catalog_url       = server.url
 	browser.root_catalog_folder_template = server.folder_template
+	browser.root_catalog_headers   = server.headers
+	browser.root_catalog_cache_offline = server.cache_offline
 	browser.sync_server            = server
 	browser.sync_server_list       = browser.sync_server_list or {}
 	browser.sync_max_dl            = browser.settings.sync_max_dl or Constants.SYNC.DEFAULT_MAX_DOWNLOADS

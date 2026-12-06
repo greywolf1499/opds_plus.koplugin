@@ -27,6 +27,42 @@ describe("HttpClient", function()
 		assert.is_not.equals(HttpClient.cacheKey(url), HttpClient.cacheKey(url, ""))
 	end)
 
+	describe("ownCacheKey", function()
+		local function catalogs(own_value, other_value)
+			HttpClient.setCatalogs({
+				{ url = "https://example.org/", headers = own_value and { { name = "X-Api-Key", value = own_value } } or nil },
+				{ url = "https://other.example/opds", headers = { { name = "X-Api-Key", value = other_value } } },
+			})
+		end
+
+		it("keeps the key when another server's headers change", function()
+			catalogs(nil, "one")
+			local key = HttpClient.ownCacheKey(url, "reader", "secret")
+			catalogs(nil, "two")
+
+			assert.matches("^request%-own%-v1:%x+$", key)
+			assert.equals(key, HttpClient.ownCacheKey(url, "reader", "secret"))
+			assert.is_not.equals(HttpClient.cacheKey(url, "reader", "secret"), key)
+		end)
+
+		it("changes with the headers sent to the address itself, and with the credentials", function()
+			catalogs("one", "x")
+			local key = HttpClient.ownCacheKey(url, "reader", "secret")
+			catalogs("two", "x")
+
+			assert.is_not.equals(key, HttpClient.ownCacheKey(url, "reader", "secret"))
+			assert.is_not.equals(HttpClient.ownCacheKey(url, "reader", "secret"), HttpClient.ownCacheKey(url, "reader", "pw"))
+			assert.is_not.equals(HttpClient.ownCacheKey(url), HttpClient.ownCacheKey(url, nil, nil, false))
+		end)
+
+		it("tells which addresses get custom headers", function()
+			catalogs(nil, "x")
+
+			assert.is_false(HttpClient.hasCustomHeaders(url))
+			assert.is_true(HttpClient.hasCustomHeaders("https://other.example/books/1"))
+		end)
+	end)
+
 	describe("fetch", function()
 		it("returns the body of a successful response", function()
 			http:on(url, { code = 200, body = "<feed/>" })

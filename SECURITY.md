@@ -41,6 +41,10 @@ Catalog passwords, API keys and custom headers are saved in `settings/opdsplus.l
 folder, unencrypted, like the rest of KOReader's settings. Anyone with access to the device's storage can
 read them. Use a dedicated account or a read-only API key for your e-reader where your server allows it.
 
+Offline copies of catalog pages (`cache/opds_plus/feeds`, on by default for catalogs without a login or
+custom headers) hold each page as the server sent it and its address, unencrypted. A key in the catalog's
+address, such as Kavita's API key, is then in those files too. Passwords and custom headers are never
+written there. **Settings → Catalogs → Offline copies** turns them off and removes them.
 With an `http://` catalog, Basic authentication sends the username and password in cleartext over the
 network. Use `https://` for any catalog that needs a password.
 

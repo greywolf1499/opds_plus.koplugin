@@ -668,4 +668,86 @@ describe("KOReader contract", function()
 			end
 		end)
 	end)
+
+	-- services/feed_cache.lua, services/background_task.lua and ui/feed_copies.lua
+	describe("the offline copies of catalog pages", function()
+		local function source(relative)
+			return (read(KOREADER .. "/" .. relative):gsub("%-%-%[(=*)%[.-%]%1%]", ""):gsub("%-%-[^\n]*", ""))
+		end
+
+		local function quote(text)
+			return "'" .. text:gsub("'", "'\\''") .. "'"
+		end
+
+		-- Runs `script` in KOReader's own luajit, from `dir`, with KOReader's lfs as `lfs`.
+		local function run(dir, script)
+			local prelude = "local lfs = assert(package.loadlib(" .. string.format("%q", KOREADER .. "/libs/libkoreader-lfs.so")
+				.. ", 'luaopen_lfs'))() "
+			local handle = assert(io.popen("cd " .. quote(dir) .. " && " .. quote(KOREADER .. "/luajit") .. " -e "
+				.. quote(prelude .. script) .. " 2>&1"))
+			local output = handle:read("*a")
+			handle:close()
+			return output
+		end
+
+		it("checks pages in a forked process that it can poll, and stop", function()
+			local util = source("ffi/util.lua")
+			assert.truthy(util:find("function util.runInSubProcess(func, with_pipe, double_fork)", 1, true))
+			-- The child runs the task under xpcall and always exits, without returning into KOReader
+			assert.truthy(util:find("func%(pid, child_write_fd, child_read_fd%)%s+end, debug%.traceback%)"
+				.. "%s+if not ok then%s+print%([^\n]*%)%s+end%s+C%._exit%(0%)"))
+			assert.truthy(util:find("return pid, parent_read_fd, parent_write_fd", 1, true))
+			assert.truthy(util:find("function util.isSubProcessDone(pid, wait)", 1, true))
+			assert.truthy(util:find("C.waitpid(pid, status, wait and 0 or C.WNOHANG)", 1, true))
+			local uimanager = source("frontend/ui/uimanager.lua")
+			assert.truthy(uimanager:find("function UIManager:scheduleIn(seconds, action, ...)", 1, true))
+			assert.truthy(uimanager:find("function UIManager:unschedule(action)", 1, true))
+		end)
+
+		it("hands a check's result back with the string.buffer of KOReader's luajit", function()
+			local output = run(helper.tmpdir(), [[
+				local buffer = require("string.buffer")
+				local result = buffer.decode(buffer.encode({ ok = true, signature = "abc",
+					state = { errors = {}, missing = { ["https://a.example/feed"] = true }, stale = false } }))
+				io.write(tostring(result.ok), " ", result.signature, " ",
+					tostring(result.state.missing["https://a.example/feed"]), " ", tostring(result.state.stale))
+			]])
+			assert.equals("true abc true false", output)
+		end)
+
+		it("marks a page the server confirmed as saved now, with lfs.touch", function()
+			local output = run(helper.tmpdir(), [[
+				local file = assert(io.open("page.feed", "w"))
+				file:write("x")
+				file:close()
+				assert(lfs.touch("page.feed", 1000, 1000))
+				local before = lfs.attributes("page.feed", "modification")
+				assert(lfs.touch("page.feed"))
+				io.write(before, " ", tostring(lfs.attributes("page.feed", "modification") > 1000))
+			]])
+			assert.equals("1000 true", output)
+		end)
+
+		it("keeps the copies under the data directory, made absolute where KOReader can", function()
+			local datastorage = source("datastorage.lua")
+			assert.truthy(datastorage:find("function DataStorage:getDataDir()", 1, true))
+			assert.truthy(datastorage:find("function DataStorage:getFullDataDir()", 1, true))
+		end)
+
+		it("waits for Wi-Fi before asking the server about a page it has no copy of", function()
+			local network = source("frontend/ui/network/manager.lua")
+			assert.truthy(network:find("function NetworkMgr:isConnected()", 1, true))
+			assert.truthy(network:find(
+				"function NetworkMgr:runWhenConnected%(callback%)%s+if self:isConnected%(%) then%s+callback%(%)%s+else%s+"
+				.. "self:beforeWifiAction%(callback%)"))
+		end)
+
+		-- A refreshed page replaces the one shown only while nothing covers the catalog.
+		it("can tell which window is on top, skipping invisible ones", function()
+			local uimanager = source("frontend/ui/uimanager.lua")
+			assert.truthy(uimanager:find(
+				"function UIManager:getTopmostVisibleWidget%(%)%s+for i = #self%._window_stack, 1, %-1 do%s+"
+				.. "local widget = self%._window_stack%[i%]%.widget%s+if not widget%.invisible then%s+return widget"))
+		end)
+	end)
 end)

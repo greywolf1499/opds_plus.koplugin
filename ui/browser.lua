@@ -36,6 +36,7 @@ local FeedFetcher = require("core.feed_fetcher")
 local HttpClient = require("services.http_client")
 local CatalogLoader = require("services.catalog_loader")
 local CoverLoader = require("services.cover_loader")
+local FeedCopies = require("ui.feed_copies")
 
 -- Import the catalog manager
 local CatalogManager = require("core.catalog_manager")
@@ -82,7 +83,9 @@ local OPDSBrowser = OPDSCoverMenu:extend {
 
 function OPDSBrowser:init()
     self:cancelCatalogLoad()
+    FeedCopies.stop(self)
     self.selection = nil
+    self.offline_copy = nil
     -- Every browser shares the same live list of catalogs, which holds their custom HTTP headers
     HttpClient.setCatalogs(self.servers)
     self.item_table = self:genItemTableFromRoot()
@@ -207,9 +210,12 @@ function OPDSBrowser:addSubCatalog(item_url)
 end
 
 function OPDSBrowser:editCatalogFromInput(fields, item, no_refresh)
-    -- luacheck: ignore new_idx
+    local old_server = item and self.servers[item.idx - 1]
     local new_idx, itemnumber, should_refresh = CatalogManager.editCatalogFromInput(
         self.servers, self.item_table, fields, item, no_refresh)
+    if old_server then
+        FeedCopies.forgetCatalog(old_server, self.servers[new_idx - 1])
+    end
 
     if should_refresh then
         self:switchItemTable(nil, self.item_table, itemnumber)
@@ -218,6 +224,7 @@ function OPDSBrowser:editCatalogFromInput(fields, item, no_refresh)
 end
 
 function OPDSBrowser:deleteCatalog(item)
+    FeedCopies.forgetCatalog(self.servers[item.idx - 1])
     self.item_table = CatalogManager.deleteCatalog(self.servers, self.item_table, item)
     self:switchItemTable(nil, self.item_table, -1)
     StateManager.getInstance():markDirty()
@@ -276,6 +283,7 @@ end
 
 function OPDSBrowser:onCloseWidget()
     self:cancelCatalogLoad()
+    FeedCopies.stop(self)
     BatchDownload.finish(self, true)
     return OPDSCoverMenu.onCloseWidget(self)
 end
@@ -293,30 +301,95 @@ function OPDSBrowser:loadCatalog(item_url, context, callback)
     return true
 end
 
+--- The catalog whose pages are browsed: its credentials, download options and whether its pages are saved
+function OPDSBrowser:setRootCatalog(root)
+    self.root_catalog_title = root.text
+    self.root_catalog_url = root.url
+    self.root_catalog_username = root.username
+    self.root_catalog_password = root.password
+    self.root_catalog_raw_names = root.raw_names
+    self.root_catalog_stream_sync = root.stream_sync
+    self.root_catalog_folder_template = root.folder_template
+    self.root_catalog_headers = root.headers
+    self.root_catalog_cache_offline = root.cache_offline
+end
+
+local function withOptions(options, extra)
+    local copy = {}
+    for name, value in pairs(options) do copy[name] = value end
+    for name, value in pairs(extra) do copy[name] = value end
+    return copy
+end
+
+--- Show a catalog page instead of the current one.
+-- @param options table|nil context (to load with), paths (to restore), root (catalog entry of the root list
+-- opened), title, search (search results: never saved), online (leave the saved copy out), refresh (show
+-- the page again from its updated saved copy)
 function OPDSBrowser:updateCatalog(item_url, paths_updated, options)
     options = options or {}
     local context = options.context or BrowserContext.fromBrowser(self)
+    if options.search then context.feed_cache = nil end
     BatchDownload.finish(self)
-    return self:loadCatalog(item_url, context, function(packet)
-        if not packet or (#packet.items == 0 and not packet.facets and not packet.search) then return end
-        if options.paths then self.paths = options.paths end
-        if options.root then
-            self.root_catalog_title = options.root.text
-            self.root_catalog_url = options.root.url
-            self.root_catalog_username = options.root.username
-            self.root_catalog_password = options.root.password
-            self.root_catalog_raw_names = options.root.raw_names
-            self.root_catalog_stream_sync = options.root.stream_sync
-            self.root_catalog_folder_template = options.root.folder_template
+    local mode = options.refresh and "saved" or FeedCopies.mode(self, item_url, context, options.online)
+    if mode == "connect" then
+        self:cancelCatalogLoad()
+        local generation = self._catalog_generation
+        NetworkMgr:runWhenConnected(function()
+            if self._catalog_generation ~= generation then return end
+            self:updateCatalog(item_url, paths_updated, withOptions(options, { context = context, online = true }))
+        end)
+        return true
+    end
+    return self:loadCatalog(item_url, FeedCopies.contextFor(mode, context), function(packet)
+        local empty = packet and #packet.items == 0 and not packet.facets and not packet.search
+        -- A saved copy that has gone, or shows nothing (the server may have more now), is not shown
+        if packet and (packet.missing_copy or (empty and mode == "saved")) then
+            if not options.refresh then
+                self:updateCatalog(item_url, paths_updated, withOptions(options, { context = context, online = true }))
+            end
+            return
         end
+        if not packet or empty then return end
+        if options.paths then self.paths = options.paths end
+        if options.root then self:setRootCatalog(options.root) end
         self.catalog_title = options.title or self.catalog_title
-        NavigationHandler.applyCatalog(packet.items, packet.facets, packet.search, item_url, self, paths_updated)
+        self.offline_copy = FeedCopies.isOffline(mode, packet) or nil
+        if NavigationHandler.applyCatalog(packet.items, packet.facets, packet.search, item_url, self, paths_updated) then
+            if options.search and not paths_updated then self.paths[#self.paths].search = true end
+            if mode == "saved" then FeedCopies.watch(self, item_url, context, packet.items, options.refresh) end
+        end
     end)
 end
 
-function OPDSBrowser:appendCatalog(item_url, done)
-    return self:loadCatalog(item_url, BrowserContext.fromBrowser(self), function(packet, cancelled)
+--- Load the next page of the catalog and append its entries.
+-- @param done function|nil done(appended, cancelled)
+-- @param interactive boolean|nil The reader turned the page: without Wi-Fi and a saved copy, ask for Wi-Fi
+-- @param online boolean|nil Leave the saved copy out (it has gone)
+function OPDSBrowser:appendCatalog(item_url, done, interactive, online)
+    local context = BrowserContext.fromBrowser(self)
+    local path = self.paths and self.paths[#self.paths]
+    if path and path.search then context.feed_cache = nil end
+    local mode = FeedCopies.mode(self, item_url, context, online)
+    if mode == "connect" then
+        if not interactive then
+            if done then done(false, true) end
+            return false
+        end
+        self:cancelCatalogLoad()
+        local generation = self._catalog_generation
+        NetworkMgr:runWhenConnected(function()
+            if self._catalog_generation ~= generation then return end
+            self:appendCatalog(item_url, done, interactive, true)
+        end)
+        return true
+    end
+    return self:loadCatalog(item_url, FeedCopies.contextFor(mode, context), function(packet, cancelled)
+        if packet and (packet.missing_copy or (mode == "saved" and #packet.items == 0)) then
+            return self:appendCatalog(item_url, done, interactive, true)
+        end
+        if packet and FeedCopies.isOffline(mode, packet) then self.offline_copy = true end
         local appended = packet and NavigationHandler.appendItems(packet.items, self, self:getFocusedItemNumber())
+        if appended and mode == "saved" then FeedCopies.watch(self, item_url, context, packet.items) end
         if done then done(appended == true, cancelled) end
     end)
 end
@@ -394,33 +467,22 @@ function OPDSBrowser:openCatalog(item)
     if root then
         context.username, context.password = item.username, item.password
         context.basic_auth_origin = RequestHeaders.originKey(item.url) or false
+        context.feed_cache = BrowserContext.feedCache(self.settings, item)
     end
-    local connect_callback
     if item.searchable then
-        connect_callback = function()
+        NetworkMgr:runWhenConnected(function()
             if self._catalog_generation ~= generation then return end
-            if root then
-                self.root_catalog_title = item.text
-                self.root_catalog_url = item.url
-                self.root_catalog_username = item.username
-                self.root_catalog_password = item.password
-                self.root_catalog_raw_names = item.raw_names
-                self.root_catalog_stream_sync = item.stream_sync
-                self.root_catalog_folder_template = item.folder_template
-            end
+            if root then self:setRootCatalog(item) end
             self:searchCatalog(item.url)
-        end
-    else
-        connect_callback = function()
-            if self._catalog_generation ~= generation then return end
-            self:updateCatalog(item.url, false, {
-                context = context,
-                title = item.text or self.catalog_title or self.root_catalog_title,
-                root = root and item or nil,
-            })
-        end
+        end)
+        return
     end
-    NetworkMgr:runWhenConnected(connect_callback)
+    -- Without Wi-Fi, updateCatalog shows the saved copy, or asks for Wi-Fi first
+    self:updateCatalog(item.url, false, {
+        context = context,
+        title = item.text or self.catalog_title or self.root_catalog_title,
+        root = root and item or nil,
+    })
 end
 
 --- Open the catalog chosen as default in the settings, if any.
@@ -516,7 +578,7 @@ function OPDSBrowser:onReturn()
     if path then
         local paths = {}
         for index = 1, #self.paths - 1 do paths[index] = self.paths[index] end
-        self:updateCatalog(path.url, true, { paths = paths, title = path.title })
+        self:updateCatalog(path.url, true, { paths = paths, title = path.title, search = path.search })
     else
         -- return to root path, we simply reinit opdsbrowser
         self:init()
@@ -531,17 +593,18 @@ function OPDSBrowser:onHoldReturn()
 end
 
 -- Fetch feed pages sequentially until the requested display page has room ahead.
-function OPDSBrowser:fetchAhead(page, done)
+-- `interactive`: the reader asked for the pages, so a page with no saved copy asks for Wi-Fi when it is off.
+function OPDSBrowser:fetchAhead(page, done, interactive)
     page = page or self.page
     local hrefs = self.item_table.hrefs
     if page + 2 > self.page_num and hrefs and hrefs.next then
         self:appendCatalog(hrefs.next, function(appended, cancelled)
             if appended then
-                self:fetchAhead(page, done)
+                self:fetchAhead(page, done, interactive)
             elseif done then
                 done(not cancelled)
             end
-        end)
+        end, interactive)
     elseif done then
         done(true)
     end
@@ -552,7 +615,7 @@ function OPDSBrowser:onNextPage(fill_only)
     self:cancelCatalogLoad()
     self:fetchAhead(nil, function(proceed)
         if proceed and not fill_only then OPDSCoverMenu.onNextPage(self) end
-    end)
+    end, not fill_only)
     return true
 end
 
@@ -563,7 +626,7 @@ function OPDSBrowser:onGotoPage(page)
     if page >= self.page_num then
         self:fetchAhead(page, function(proceed)
             if proceed then OPDSCoverMenu.onGotoPage(self, page) end
-        end)
+        end, true)
         return true
     end
     return OPDSCoverMenu.onGotoPage(self, page)
@@ -688,10 +751,20 @@ function OPDSBrowser:refreshPage()
     self:updateItems(math.max(1, itemnumber - ((self.page or 1) - 1) * self.perpage))
 end
 
+--- The title shown for a catalog page: it says when the page is a saved copy shown without the server
+function OPDSBrowser:shownTitle(title)
+    if title and self.offline_copy then
+        return T(_("%1 (Offline)"), title)
+    end
+    return title
+end
+
 -- While books are selected, the title says how many
 function OPDSBrowser:switchItemTable(new_title, ...)
     if self.selection and new_title then
         new_title = BatchDownload.title(self)
+    else
+        new_title = self:shownTitle(new_title)
     end
     return OPDSCoverMenu.switchItemTable(self, new_title, ...)
 end

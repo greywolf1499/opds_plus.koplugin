@@ -107,6 +107,50 @@ describe("BrowserContext", function()
 		end)
 	end)
 
+	describe("feedCache", function()
+		local URL = "https://catalog.example/opds"
+		local MiB = 1024 * 1024
+
+		it("saves the pages of a catalog without credentials, up to the size set", function()
+			assert.same({ catalog = URL, max_bytes = 25 * MiB },
+				BrowserContext.feedCache({ feed_cache_max_mb = 25 }, { url = URL }))
+			assert.same({ catalog = URL, max_bytes = 10 * MiB }, BrowserContext.feedCache({}, { url = URL }))
+			assert.same({ catalog = URL, max_bytes = 10 * MiB }, BrowserContext.feedCache(nil, { url = URL }))
+			assert.same({ catalog = URL, max_bytes = 10 * MiB },
+				BrowserContext.feedCache({ feed_cache_max_mb = 0 }, { url = URL }))
+		end)
+
+		it("saves nothing when saving is off, or for a catalog whose pages are not kept", function()
+			assert.is_nil(BrowserContext.feedCache({ feed_cache_enabled = false }, { url = URL }))
+			assert.is_nil(BrowserContext.feedCache({}, { url = URL, username = "ann" }))
+			assert.is_nil(BrowserContext.feedCache({}, { url = URL, headers = { { name = "X-Key", value = "k" } } }))
+			assert.is_nil(BrowserContext.feedCache({}, { url = URL, cache_offline = false }))
+			assert.is_nil(BrowserContext.feedCache({}, {}))
+			assert.is_nil(BrowserContext.feedCache({}, nil))
+		end)
+
+		it("saves the pages of a catalog with credentials that opted in", function()
+			assert.same({ catalog = URL, max_bytes = 10 * MiB },
+				BrowserContext.feedCache({}, { url = URL, username = "ann", password = "secret", cache_offline = true }))
+		end)
+
+		it("is part of the context of the catalog being browsed", function()
+			local browser = newBrowser()
+			assert.is_nil(BrowserContext.fromBrowser(browser).feed_cache)
+
+			browser.root_catalog_cache_offline = true
+			assert.same({ catalog = URL, max_bytes = 10 * MiB }, BrowserContext.fromBrowser(browser).feed_cache)
+
+			browser.root_catalog_username, browser.root_catalog_password = nil, nil
+			browser.root_catalog_cache_offline = nil
+			browser.settings.feed_cache_max_mb = 2
+			assert.same({ catalog = URL, max_bytes = 2 * MiB }, BrowserContext.fromBrowser(browser).feed_cache)
+
+			browser.root_catalog_headers = { { name = "X-Key", value = "k" } }
+			assert.is_nil(BrowserContext.fromBrowser(browser).feed_cache)
+		end)
+	end)
+
 	describe("anonymous", function()
 		it("is the context of the browser without its credentials", function()
 			local browser = newBrowser()

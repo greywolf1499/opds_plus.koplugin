@@ -653,10 +653,21 @@ class Handler(BaseHTTPRequestHandler):
         # a book whose address has no usable extension, and no Content-Disposition to name it
         if url_path.startswith("/dlnoext/") or url_path == "/dlphp/get.php":
             return 200, "application/epub+zip", b"PK\x03\x04mock-epub-noext" * 64
-        # feeds with validators: /opds/cond sends an ETag and a Last-Modified, /opds/lmonly a Last-Modified only
+        # feeds with validators: /opds/cond sends an ETag and a Last-Modified, /opds/lmonly a Last-Modified only;
+        # /__cond/down makes both answer 503 until /__cond/up, /__cond/grow adds a book (bump the version too),
+        # /__cond/slow delays their answers by two seconds
         if url_path in ("/opds/cond", "/opds/lmonly"):
             with COND_LOCK:
                 version = q.get("v", [str(COND.get("version", 1))])[0]
+                down = COND.get("down", False)
+                books = str(COND.get("books", 5))
+                slow = COND.get("slow", False)
+            if slow:
+                time.sleep(2)
+            if down:
+                with COND_LOCK:
+                    COND[self.command + " 503"] = COND.get(self.command + " 503", 0) + 1
+                return 503, "text/plain", b"down for maintenance"
             etag = '"feed-v%s"' % version
             last_modified = "Mon, 0%s Nov 2026 10:00:00 GMT" % version
             validators = {"Last-Modified": last_modified}
@@ -670,7 +681,7 @@ class Handler(BaseHTTPRequestHandler):
                 COND[key] = COND.get(key, 0) + 1
             if unchanged:
                 return 304, ACQ, b"", validators
-            feed = paged_feed({"page": ["1"], "size": ["5"], "total": ["5"]}, url_path)
+            feed = paged_feed({"page": ["1"], "size": [books], "total": [books]}, url_path)
             return 200, ACQ, feed.encode(), validators
         return 404, "text/plain", b"not found"
 
@@ -704,12 +715,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send(True)
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
-        if self.path in ("/__cond", "/__cond/reset", "/__cond/bump"):
+        if self.path in ("/__cond", "/__cond/reset", "/__cond/bump", "/__cond/down", "/__cond/up", "/__cond/grow",
+                         "/__cond/slow"):
             with COND_LOCK:
                 if self.path.endswith("/reset"):
                     COND.clear()
                 if self.path.endswith("/bump"):
                     COND["version"] = COND.get("version", 1) + 1
+                if self.path.endswith("/down"):
+                    COND["down"] = True
+                if self.path.endswith("/up"):
+                    COND["down"] = False
+                if self.path.endswith("/grow"):
+                    COND["books"] = COND.get("books", 5) + 1
+                if self.path.endswith("/slow"):
+                    COND["slow"] = True
                 body = json.dumps(COND).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")

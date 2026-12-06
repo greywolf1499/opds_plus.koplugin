@@ -166,6 +166,27 @@ thread.
 
 ![Facets of a catalog](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/opds2_facets.png)
 
+### Browsing offline
+
+Catalog pages you open are kept on the device (**Settings → Catalogs → Offline copies**, on by default), so:
+
+- a page you opened before shows at once. OPDS Plus then asks the server in the background whether it changed,
+  in one request the server can answer with "not modified", and redraws the page once if it did, while you are
+  still on its first page with nothing else open;
+- with Wi-Fi off, a page with a copy opens without asking for Wi-Fi, and its title ends in **(Offline)**.
+  A page never opened still asks for Wi-Fi;
+- when the server does not answer, the copy stands in, also marked **(Offline)**.
+
+Turn off **Show saved pages first** to have pages come from the server first; the copy then only stands in
+when the server does not answer. Android always works that way, as it has no background process to check
+pages. **Size limit** (10 MB by default) bounds the copies; the pages the server sent or confirmed longest
+ago go first. **Clear offline copies** removes them, and turning **Keep offline copies of catalog pages** off
+removes them too.
+
+Copies are kept for catalogs without a username, password or custom headers. Tick or untick **Keep offline
+copies** in a catalog's **Edit** dialog to choose for that catalog. Search results and pages larger than
+2 MB are never kept, and changing a catalog's address, login or headers, or deleting it, removes its copies.
+
 ## Custom HTTP headers
 
 Some servers only answer requests with extra headers: a server behind Cloudflare Access, for example, expects
@@ -206,6 +227,8 @@ goes up one level (and closes the browser at the top), and **Home** closes the b
 - Settings, catalogs (with their passwords and headers) and download history: `<KOReader folder>/settings/opdsplus.lua`.
 - Where downloaded books were saved (at most 5000, without their download links): `<KOReader folder>/settings/opdsplus_library.lua`.
 - Cached covers: `<KOReader folder>/cache/opds_plus/`.
+- Offline copies of catalog pages: `<KOReader folder>/cache/opds_plus/feeds/`, one file per page, written as the
+  server sent it.
 
-KOReader's plugin manager can remove both (**Disable plugin and delete settings** or **Delete plugin and
+KOReader's plugin manager can remove all of them (**Disable plugin and delete settings** or **Delete plugin and
 settings**). Downloaded books are never deleted.

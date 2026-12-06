@@ -6,6 +6,7 @@ describe("SettingsMenu", function()
 	local ACTIONS = {
 		["Browse catalogs"] = true,
 		["Clear cover cache"] = true,
+		["Clear offline copies"] = true,
 		["Check for updates"] = true,
 		["Roll back to previous version"] = true,
 	}
@@ -95,6 +96,10 @@ describe("SettingsMenu", function()
 			showCoverCacheSizeDialog = opener("cache size"),
 			showCoverCacheTTLDialog = opener("cache ttl"),
 			showDownloadFolderTemplateDialog = opener("download subfolders"),
+			showFeedCacheSizeDialog = opener("offline copies size"),
+			clearFeedCache = function(_self, quiet)
+				opened[#opened + 1] = { name = "clear offline copies", quiet = quiet }
+			end,
 		}
 		build()
 	end)
@@ -153,7 +158,7 @@ describe("SettingsMenu", function()
 				assert.is_nil(item.keep_menu_open, label(item))
 			end
 		end
-		assert.equals(4, actions)
+		assert.equals(5, actions)
 	end)
 
 	it("shows the current value of each setting in its label", function()
@@ -191,8 +196,37 @@ describe("SettingsMenu", function()
 		assert.equals("Cache size: 96 MB", label(find({ "Settings", "Covers", "Cover cache", "Cache size*" })))
 		assert.equals("Cache TTL: 30 min", label(find({ "Settings", "Covers", "Cover cache", "Cache TTL*" })))
 		assert.equals("Default catalog", label(find({ "Settings", "Catalogs", "Default catalog*" })))
+		assert.equals("Size limit: 10 MB", label(find({ "Settings", "Catalogs", "Offline copies", "Size limit*" })))
 		assert.equals("Download subfolders: Author / Series",
 			label(find({ "Settings", "Downloads", "Download subfolders*" })))
+	end)
+
+	it("keeps offline copies of catalog pages, and removes them when that is turned off", function()
+		local copies = { "Settings", "Catalogs", "Offline copies" }
+		local keep = find({ copies[1], copies[2], copies[3], "Keep offline copies of catalog pages" })
+		local first = find({ copies[1], copies[2], copies[3], "Show saved pages first" })
+		assert.is_true(keep.checked_func())
+		assert.is_true(first.checked_func())
+		assert.is_true(first.enabled_func())
+
+		keep.callback()
+
+		assert.is_false(plugin.settings.feed_cache_enabled)
+		assert.same({ { name = "clear offline copies", quiet = true } }, opened)
+		assert.is_false(first.enabled_func())
+		assert.is_false(find({ copies[1], copies[2], copies[3], "Size limit*" }).enabled_func())
+
+		keep.callback()
+		assert.is_true(plugin.settings.feed_cache_enabled)
+		assert.equals(1, #opened)
+
+		first.callback()
+		assert.is_false(plugin.settings.feed_cache_saved_first)
+	end)
+
+	it("clears the offline copies on request", function()
+		find({ "Settings", "Catalogs", "Offline copies", "Clear offline copies" }).callback()
+		assert.same({ { name = "clear offline copies" } }, opened)
 	end)
 
 	it("says when downloads go to no subfolders", function()

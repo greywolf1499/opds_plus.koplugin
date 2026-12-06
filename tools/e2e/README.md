@@ -188,7 +188,26 @@ reader itself is not started, so later scenarios keep the file manager). It then
 catalog with covers and checks the mark in List and Grid View, that **Mark downloaded books** removes and
 restores it, that deleting the file outside the plugin removes it, and that **Resume (N)** is drawn for a
 stream with a last-read page. `delsettings` also checks that **Delete plugin settings** removes the ledger and
-its backup, and that a save still pending afterwards does not write them back.
+its backup, that a save still pending afterwards does not write them back, and that it removes the offline
+copies of catalog pages.
+
+### Offline copies
+
+```bash
+tools/e2e/catalog/run.sh condget,offline
+```
+
+`condget` checks that a page is fetched with one request (no HEAD), that a page opened again shows its saved
+copy at once while a background process gets "304 Not Modified", and that a changed page is fetched again.
+`offline` opens a page online and checks that a copy was saved; the server then grows the feed by a book and
+answers slowly, so the scenario can see the copy shown at once and then redrawn in place after one request.
+With Wi-Fi simulated off, the copy opens without a Wi-Fi prompt or a request and the title ends in
+**(Offline)** (`offline.png` with `HARNESS_SHOTS_OUT`), while a catalog never opened asks for Wi-Fi and opens
+once connected. With **Show saved pages first** off and the server answering 503, the copy stands in; the
+menu toggle that turns copies off removes them and keeps none afterwards. Both scenarios clear the copies and
+the in-memory page cache first, since earlier scenarios may have left validators for the same address. The
+mock server's `/__cond/reset`, `/bump`, `/grow`, `/down`, `/up` and `/slow` control `/opds/cond` and
+`/opds/lmonly`; `/__cond` returns its request counts.
 
 ### Many books at once
 

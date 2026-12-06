@@ -15,6 +15,7 @@ local T = require("ffi/util").template
 local OPDSParser = require("core.parser")
 local Constants = require("models.constants")
 local HttpClient = require("services.http_client")
+local FeedCache = require("services.feed_cache")
 local RequestHeaders = require("utils.request_headers")
 local UrlUtils = require("utils.url_utils")
 local FileUtils = require("utils.file_utils")
@@ -45,15 +46,68 @@ local function reportError(message, state)
 	end
 end
 
+--- State a background reader fills in and hands back to the UI process.
+-- Saved copies on disk (services/feed_cache.lua) are used only when `disk` is set, to
+-- { catalog = <catalog URL>, max_bytes = <size of all copies> }; with `cache_only` they are used without
+-- the network. What the reader learns is collected in disk_writes/disk_touches (copy key -> page; false in
+-- disk_writes: remove the copy), the addresses with no copy in `missing`, and in
+-- `served_copy`/`stale`/`saved_at` whether and which copies were shown instead of the server's answer.
 function FeedFetcher.newRequestState(basic_auth_origin)
-	return { cache = {}, refuses_accept = {}, errors = {}, basic_auth_origin = basic_auth_origin }
+	return {
+		cache = {}, refuses_accept = {}, errors = {}, basic_auth_origin = basic_auth_origin,
+		disk_writes = {}, disk_touches = {}, missing = {},
+	}
 end
 
 -- A background reader returns its cache/negotiation changes and messages to the UI process.
-function FeedFetcher.applyRequestState(state)
+-- @param options table|nil { quiet = true } to keep the messages to itself (a check in the background)
+function FeedFetcher.applyRequestState(state, options)
 	for key, value in pairs(state.cache) do CatalogCache:insert(key, value) end
 	for origin in pairs(state.refuses_accept) do refuses_accept[origin] = true end
-	for __, message in ipairs(state.errors) do reportError(message) end
+	local max_bytes = state.disk and state.disk.max_bytes
+	for key, page in pairs(state.disk_writes or {}) do
+		if page then
+			FeedCache.put(key, page, max_bytes)
+		else
+			FeedCache.remove(key)
+		end
+	end
+	for key, page in pairs(state.disk_touches or {}) do
+		-- The server confirmed `page`: the saved copy is marked when it is that version, and replaced otherwise
+		if not FeedCache.touch(key, page) then
+			FeedCache.put(key, page, max_bytes)
+		end
+	end
+	if not (options and options.quiet) then
+		for __, message in ipairs(state.errors) do reportError(message) end
+	end
+end
+
+--- The key a catalog page is kept under in memory.
+function FeedFetcher.cacheKey(item_url, username, password, basic_auth_origin)
+	return "opds|catalog|" .. HttpClient.cacheKey(UrlUtils.stripFragment(item_url), username, password,
+		basic_auth_origin)
+end
+
+--- The key a catalog page's copy is saved under on disk. Only the custom headers of its own server count, so
+-- editing another catalog's headers keeps the copies (the key kept in memory covers every catalog's).
+function FeedFetcher.copyKey(item_url, username, password, basic_auth_origin)
+	return "opds|copy|" .. HttpClient.ownCacheKey(UrlUtils.stripFragment(item_url), username, password,
+		basic_auth_origin)
+end
+
+--- Whether a copy of the page is saved on disk.
+function FeedFetcher.hasCopy(item_url, username, password, basic_auth_origin)
+	return FeedCache.has(FeedFetcher.copyKey(item_url, username, password, basic_auth_origin))
+end
+
+-- Whether a page can be saved under its copy key: not when a redirect brought it from another server
+-- that has custom headers, which that key does not cover.
+local function copyKeyCovers(item_url, response_url)
+	if not response_url or RequestHeaders.originKey(response_url) == RequestHeaders.originKey(item_url) then
+		return true
+	end
+	return not HttpClient.hasCustomHeaders(response_url)
 end
 
 -- Whether the custom headers of the catalog a URL belongs to set Accept themselves
@@ -76,12 +130,14 @@ end
 -- @param headers_only boolean If true, only fetch headers (HEAD request)
 -- @param username string|nil Optional HTTP auth username
 -- @param password string|nil Optional HTTP auth password
--- @param cached table|nil Earlier copy of the feed ({ xml, etag, last_modified }) the server may confirm unchanged
+-- @param cached table|nil Earlier copy of the feed ({ xml, etag, last_modified }) the server may confirm
+-- unchanged; with stale_ok it is also returned when the server can't be reached or fails (5xx)
 -- @param state table|nil Collect changes and messages for a background reader
 -- @return string|table XML content or headers, nil on error
 -- @return table|nil Response headers of a GET
 -- @return string|nil Final response URL
 -- @return boolean|nil Whether authentication information was handled
+-- @return boolean|nil Whether the copy was returned because the server could not answer
 function FeedFetcher.fetchFeed(item_url, headers_only, username, password, cached, state, basic_auth_origin)
 	item_url = UrlUtils.stripFragment(item_url)
 	if basic_auth_origin == nil and state then basic_auth_origin = state.basic_auth_origin end
@@ -127,6 +183,12 @@ function FeedFetcher.fetchFeed(item_url, headers_only, username, password, cache
 
 	if cached and code == Constants.HTTP_STATUS.NOT_MODIFIED then
 		return cached.xml, headers, cached.response_url
+	end
+
+	-- No answer (a string error from LuaSocket) or a server error: the saved copy is better than nothing
+	if cached and cached.stale_ok and (type(code) ~= "number" or code >= 500) then
+		logger.info("OPDS: showing the saved copy, the server did not answer:", item_url, status or code)
+		return cached.xml, nil, cached.response_url, nil, true
 	end
 
 	if code == Constants.HTTP_STATUS.OK or code == Constants.HTTP_STATUS.UNAUTHORIZED then
@@ -213,30 +275,77 @@ function FeedFetcher.parseFeed(item_url, username, password, debug_callback, sta
 	-- kept here is still current, and one that does not just sends the feed.
 	item_url = UrlUtils.stripFragment(item_url)
 	if basic_auth_origin == nil and state then basic_auth_origin = state.basic_auth_origin end
-	local key = "opds|catalog|" .. HttpClient.cacheKey(item_url, username, password, basic_auth_origin)
-	local cached = CatalogCache:check(key)
-	local feed, headers, response_url, authentication = FeedFetcher.fetchFeed(
-		item_url, false, username, password, cached, state, basic_auth_origin)
+	local key = FeedFetcher.cacheKey(item_url, username, password, basic_auth_origin)
+	local disk = state and state.disk
+	local copy_key = disk and FeedFetcher.copyKey(item_url, username, password, basic_auth_origin)
+	local cached, saved, feed, headers, response_url, authentication, from_copy
+	if state and state.cache_only then
+		-- Without the network: the saved copy or nothing, and no message (the browser decides what next)
+		saved = disk and FeedCache.get(copy_key)
+		if not saved then
+			state.missing[item_url] = true
+			return nil
+		end
+		cached, feed, response_url, from_copy = saved, saved.xml, saved.response_url, true
+	else
+		cached = CatalogCache:check(key)
+		if not cached and disk then
+			saved = FeedCache.get(copy_key)
+			cached = saved
+		end
+		local offered = cached
+		if cached and disk then
+			offered = { stale_ok = true }
+			for name, value in pairs(cached) do offered[name] = value end
+		end
+		feed, headers, response_url, authentication, from_copy = FeedFetcher.fetchFeed(
+			item_url, false, username, password, offered, state, basic_auth_origin)
+		if from_copy then state.stale = true end
+	end
 	local content_type = headers and headers["content-type"]
 	local authentication_link = AuthDocument.headerLink(headers and headers.link)
+	local fresh = false
 
 	if feed and cached and feed == cached.xml then
 		content_type = cached.content_type or content_type
 		authentication_link = authentication_link or cached.authentication_link
+		if from_copy then
+			state.served_copy = true
+			if saved and saved.saved_at then
+				state.saved_at = math.min(state.saved_at or saved.saved_at, saved.saved_at)
+			end
+		elseif disk and not copyKeyCovers(item_url, response_url) then
+			state.disk_writes[copy_key] = false
+		elseif disk then
+			-- The server confirmed the copy it was asked about (the one in memory, or else the saved one):
+			-- the saved copy counts as saved now if it is that one, and is replaced by it otherwise
+			local page = { url = item_url, catalog = disk.catalog }
+			for __, name in ipairs({ "xml", "etag", "last_modified", "content_type", "authentication_link", "response_url" }) do
+				page[name] = cached[name]
+			end
+			state.disk_touches[copy_key] = page
+			if saved and (saved.etag or saved.last_modified) then
+				CatalogCache:insert(key, saved)
+				state.cache[key] = saved
+			end
+		end
 		if debug_callback then
 			debug_callback("Cache hit for", item_url)
 		end
-	elseif feed and headers and (headers["etag"] or headers["last-modified"]) then
-		local entry = {
-			xml = feed,
-			etag = headers["etag"],
-			last_modified = headers["last-modified"],
-			content_type = content_type,
-			authentication_link = authentication_link,
-			response_url = response_url ~= item_url and response_url or nil,
-		}
-		CatalogCache:insert(key, entry)
-		if state then state.cache[key] = entry end
+	elseif feed then
+		fresh = true
+		if headers and (headers["etag"] or headers["last-modified"]) then
+			local entry = {
+				xml = feed,
+				etag = headers["etag"],
+				last_modified = headers["last-modified"],
+				content_type = content_type,
+				authentication_link = authentication_link,
+				response_url = response_url ~= item_url and response_url or nil,
+			}
+			CatalogCache:insert(key, entry)
+			if state then state.cache[key] = entry end
+		end
 	end
 
 	if not feed then
@@ -253,6 +362,20 @@ function FeedFetcher.parseFeed(item_url, username, password, debug_callback, sta
 	end
 
 	local parsed = OPDSParser:parse(feed, content_type)
+
+	-- Saved once it parsed: a page that can't be read is not kept to be shown again
+	if fresh and disk and parsed then
+		state.disk_writes[copy_key] = copyKeyCovers(item_url, response_url) and {
+			xml = feed,
+			url = item_url,
+			catalog = disk.catalog,
+			etag = headers and headers["etag"],
+			last_modified = headers and headers["last-modified"],
+			content_type = content_type,
+			authentication_link = authentication_link,
+			response_url = response_url ~= item_url and response_url or nil,
+		}
+	end
 	authentication_link = authentication_link or AuthDocument.feedLink(parsed)
 	parsed._opdsplus_authentication = authentication_link and {
 		url = url.absolute(response_url or item_url, authentication_link),
@@ -278,6 +401,9 @@ function FeedFetcher.parseFeedResult(item_url, username, password, debug_callbac
 	-- Convert nil success to error
 	if result:isOk() and result.value == nil then
 		if authentication then return Result.err("Authentication information displayed", "AUTH_DOCUMENT") end
+		if state and state.missing and state.missing[UrlUtils.stripFragment(item_url)] then
+			return Result.err("No saved copy", "NO_COPY")
+		end
 		return Result.err("Failed to fetch or parse feed")
 	end
 
@@ -352,7 +478,7 @@ function FeedFetcher.genItemTableFromURL(item_url, username, password, debug_cal
 	local result = FeedFetcher.parseFeedResult(item_url, username, password, debug_callback, state, basic_auth_origin)
 
 	local catalog = result:unwrapOrElse(function(err)
-		if result.code == "AUTH_DOCUMENT" then return nil end
+		if result.code == "AUTH_DOCUMENT" or result.code == "NO_COPY" then return nil end
 		logger.info("Cannot get catalog info from", item_url, err)
 		reportError({
 			text = T(_("Cannot get catalog info from %1"), (item_url and BD.url(item_url) or "nil")),

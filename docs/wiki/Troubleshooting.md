@@ -20,6 +20,20 @@ If the catalog opens in a browser that is logged in to the gateway but not in OP
 own headers. Add them in the catalog's **Edit** dialog under **Headers**: see
 [Views and Features](Views-and-Features#custom-http-headers).
 
+## Offline copies
+
+- **A page shows old books**: it is the saved copy, shown while the server is asked in the background. It is
+  redrawn when the server says it changed, unless you moved to another page or opened a dialog first: open it
+  again. To always see the server's page first, turn off **Settings → Catalogs → Offline copies → Show saved
+  pages first**.
+- **The title ends in (Offline)**: Wi-Fi is off or the server did not answer, so the saved copy is shown.
+  Downloads and covers that were not cached still need the network.
+- **A catalog with a login is not available offline**: copies are only kept for catalogs without a login or
+  custom headers unless you tick **Keep offline copies** in the catalog's **Edit** dialog.
+- **One page is never available offline**: pages larger than 2 MB are not kept, and neither are pages a
+  catalog redirects to another server that has custom headers of its own.
+- **Free the space**: **Settings → Catalogs → Offline copies → Clear offline copies**, or lower **Size limit**.
+
 ## Covers
 
 - **No covers at all**: some catalogs don't provide cover images. If a catalog that has covers shows none, turn

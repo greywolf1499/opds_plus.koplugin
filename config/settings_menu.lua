@@ -73,7 +73,7 @@ local function toggleItem(plugin, spec)
 			local enabled = not current()
 			plugin:saveSetting(spec.key, enabled)
 			if spec.after then
-				spec.after()
+				spec.after(enabled)
 			end
 			local text = enabled and spec.on_text or spec.off_text
 			if text then
@@ -124,6 +124,52 @@ local function buildDefaultCatalogItems(plugin)
 	return items
 end
 
+-- Saved copies of catalog pages, shown when the device is offline (see services/feed_cache.lua)
+local function offlineCopiesItem(plugin)
+	local function enabled()
+		return plugin:getSetting("feed_cache_enabled") ~= false
+	end
+	return {
+		text = _("Offline copies"),
+		sub_item_table = {
+			toggleItem(plugin, {
+				key = "feed_cache_enabled",
+				default_on = true,
+				text = _("Keep offline copies of catalog pages"),
+				after = function(on)
+					if not on then
+						plugin:clearFeedCache(true)
+					end
+				end,
+				on_text = _("Catalog pages you open will be kept, so you can browse them offline."),
+				off_text = _("Catalog pages are no longer kept. The saved copies were removed."),
+			}),
+			toggleItem(plugin, {
+				key = "feed_cache_saved_first",
+				default_on = true,
+				text = _("Show saved pages first"),
+				enabled_func = enabled,
+				separator = true,
+			}),
+			dialogItem({
+				text_func = function()
+					return T(_("Size limit: %1 MB"),
+						plugin:getSetting("feed_cache_max_mb") or Constants.FEED_CACHE.DEFAULT_MAX_MB)
+				end,
+				enabled_func = enabled,
+			}, function(on_change)
+				plugin:showFeedCacheSizeDialog(on_change)
+			end),
+			{
+				text = _("Clear offline copies"),
+				callback = function()
+					plugin:clearFeedCache()
+				end,
+			},
+		},
+	}
+end
+
 local function catalogsGroup(plugin)
 	return {
 		text = _("Catalogs"),
@@ -137,6 +183,7 @@ local function catalogsGroup(plugin)
 					return buildDefaultCatalogItems(plugin)
 				end,
 			},
+			offlineCopiesItem(plugin),
 		},
 	}
 end

@@ -61,32 +61,59 @@ function HttpClient.basicCredentialsFor(url, origin, username, password)
     return nil, nil
 end
 
-function HttpClient.cacheKey(url, username, password, basic_auth_origin)
-    local parts = { "request-cache-v2" }
-    -- Length prefixes distinguish missing/empty values and delimiters inside credentials.
-    local function add(value)
-        parts[#parts + 1] = value == nil and "-" or (#value .. ":" .. value)
+-- Length prefixes distinguish missing/empty values and delimiters inside credentials.
+local function addKeyPart(parts, value)
+    parts[#parts + 1] = value == nil and "-" or (#value .. ":" .. value)
+end
+
+local function addKeyHeaders(parts, origin, headers)
+    addKeyPart(parts, origin)
+    for __, header in ipairs(headers) do
+        if type(header) == "table" and RequestHeaders.validate(header.name, header.value) then
+            addKeyPart(parts, header.name:lower())
+            addKeyPart(parts, header.value)
+        end
     end
+    addKeyPart(parts, nil)
+end
+
+local function credentialKeyParts(url, username, password, basic_auth_origin)
+    local parts = { "request-cache-v2" }
     if basic_auth_origin == nil then basic_auth_origin = url end
-    add(url)
-    add(RequestHeaders.originKey(basic_auth_origin))
-    add(username)
-    add(password)
+    addKeyPart(parts, url)
+    addKeyPart(parts, RequestHeaders.originKey(basic_auth_origin))
+    addKeyPart(parts, username)
+    addKeyPart(parts, password)
+    return parts
+end
+
+function HttpClient.cacheKey(url, username, password, basic_auth_origin)
+    local parts = credentialKeyParts(url, username, password, basic_auth_origin)
     -- Redirects can use headers from any configured destination, not just the first URL.
     for __, catalog in ipairs(type(catalogs) == "table" and catalogs or {}) do
         local origin = type(catalog) == "table" and RequestHeaders.originKey(catalog.url)
         if origin and type(catalog.headers) == "table" and #catalog.headers > 0 then
-            add(origin)
-            for ___, header in ipairs(catalog.headers) do
-                if type(header) == "table" and RequestHeaders.validate(header.name, header.value) then
-                    add(header.name:lower())
-                    add(header.value)
-                end
-            end
-            add(nil)
+            addKeyHeaders(parts, origin, catalog.headers)
         end
     end
     return "request-v2:" .. require("ffi/sha2").sha256(table.concat(parts))
+end
+
+--- Like cacheKey, for what is kept across sessions: only the custom headers sent to `url` itself count,
+-- so changing the headers of a catalog on another server keeps it. What a redirect brought from a server
+-- with custom headers of its own must not be kept under this key.
+function HttpClient.ownCacheKey(url, username, password, basic_auth_origin)
+    local parts = credentialKeyParts(url, username, password, basic_auth_origin)
+    if HttpClient.hasCustomHeaders(url) then
+        addKeyHeaders(parts, RequestHeaders.originKey(url), HttpClient.customHeadersFor(url))
+    end
+    return "request-own-v1:" .. require("ffi/sha2").sha256(table.concat(parts))
+end
+
+--- Whether custom headers are sent to `url`
+function HttpClient.hasCustomHeaders(url)
+    local headers = HttpClient.customHeadersFor(url)
+    return type(headers) == "table" and #headers > 0
 end
 
 -- Statuses a redirect is followed for. LuaSocket follows all of them but 308.
