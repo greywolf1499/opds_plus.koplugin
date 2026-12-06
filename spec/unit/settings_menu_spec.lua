@@ -11,7 +11,7 @@ describe("SettingsMenu", function()
 		["Roll back to previous version"] = true,
 	}
 
-	local SettingsMenu, plugin, menu, items, opened
+	local SettingsMenu, plugin, menu, items, opened, ui
 
 	local function label(item)
 		return item.text_func and item.text_func() or item.text or ""
@@ -62,7 +62,8 @@ describe("SettingsMenu", function()
 
 	before_each(function()
 		helper.reset()
-		local stubs = ui_stub.new().stubs
+		ui = ui_stub.new()
+		local stubs = ui.stubs
 		stubs["ui.dialogs.update_dialog"] = { AUTO_CHECK = "ota_auto_check", ALLOW_DEV = "ota_allow_dev" }
 		SettingsMenu = helper.load("config.settings_menu", stubs)
 		opened = {}
@@ -128,7 +129,7 @@ describe("SettingsMenu", function()
 				if sub then
 					assert.is_true(#sub > 0, text .. " is empty")
 					check(sub, text)
-				else
+				elseif item.enabled ~= false then -- a disabled item is a note
 					assert.is_function(item.callback, text .. " does nothing")
 				end
 			end
@@ -277,6 +278,93 @@ describe("SettingsMenu", function()
 		find({ "Settings", "Covers", "Cover cache", "Cache size*" }).callback()
 		assert.equals("cache size", opened[1].name)
 		assert.has_no.errors(opened[1].on_change)
+	end)
+
+	describe("pinned feeds", function()
+		local PINNED = { "Settings", "Catalogs", "Pinned feeds" }
+		local touchmenu, flushed
+
+		local function labels()
+			local list = {}
+			for i, item in ipairs(children(find(PINNED))) do
+				list[i] = label(item)
+			end
+			return list
+		end
+
+		before_each(function()
+			plugin.servers = { { title = "Example catalog", url = "https://example.org/opds" } }
+			plugin.pinned_feeds = {
+				{ title = "New books", url = "https://example.org/opds/new", catalog = "https://example.org/opds",
+					catalog_title = "Example catalog" },
+				{ title = "Manga", url = "https://gone.example/manga", catalog = "https://gone.example",
+					catalog_title = "Gone" },
+			}
+			flushed = 0
+			plugin.opds_settings.flush = function() flushed = flushed + 1 end
+			touchmenu = { updates = 0 }
+			function touchmenu:updateItems() self.updates = self.updates + 1 end
+			build()
+		end)
+
+		it("says how to pin a feed while none is pinned", function()
+			plugin.pinned_feeds = {}
+			local list = children(find(PINNED))
+
+			assert.equals(1, #list)
+			assert.equals("No pinned feeds. Long-press a feed in a catalog to pin it.", label(list[1]))
+			assert.is_false(list[1].enabled)
+		end)
+
+		it("lists the pinned feeds with their catalog", function()
+			assert.same({ "New books (Example catalog)", "Manga (catalog removed)" }, labels())
+		end)
+
+		it("moves a pinned feed, and shows the new order in the open menu", function()
+			local list = children(find(PINNED))
+			assert.is_true(list[1].keep_menu_open)
+			list[1].callback(touchmenu)
+			ui:press(ui:last(), "Move down")
+
+			assert.equals("Manga", plugin.pinned_feeds[1].title)
+			assert.same({ "Manga (catalog removed)", "New books (Example catalog)" },
+				{ label(list[1]), label(list[2]) })
+			assert.equals(1, touchmenu.updates)
+			assert.equals(1, flushed)
+		end)
+
+		it("unpins a pinned feed once confirmed, and says so when none is left", function()
+			local list = children(find(PINNED))
+			for _ = 1, 2 do
+				list[1].callback(touchmenu)
+				ui:press(ui:last(), "Unpin")
+				ui:last().ok_callback()
+			end
+
+			assert.same({}, plugin.pinned_feeds)
+			assert.equals(1, #list)
+			assert.is_false(list[1].enabled)
+			assert.equals(2, touchmenu.updates)
+		end)
+
+		it("renames a pinned feed", function()
+			children(find(PINNED))[1].callback(touchmenu)
+			ui:press(ui:last(), "Rename")
+			ui:last().typed = "Latest"
+			ui:press(ui:last(), "Rename")
+
+			assert.equals("Latest", plugin.pinned_feeds[1].title)
+			assert.equals(1, flushed)
+		end)
+
+		it("updates the catalog list of an open browser", function()
+			local refreshed = 0
+			plugin.opds_browser = { refreshRoot = function() refreshed = refreshed + 1 end }
+			children(find(PINNED))[2].callback(touchmenu)
+			ui:press(ui:last(), "Move up")
+
+			assert.equals(1, refreshed)
+		end)
 	end)
 
 	it("switches the display mode with radio items", function()

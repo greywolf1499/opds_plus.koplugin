@@ -535,8 +535,8 @@ describe("SyncManager", function()
 			local browser = new_browser({ [one.url] = feed("one"), [two.url] = feed("two") })
 			browser.servers = { one, two }
 
-			-- Row 1 of the list is "Downloads", so the catalog at servers[2] is on row 3
-			SyncManager.checkAndStartSync(browser, 3)
+			-- The catalog's place in the list of catalogs, not its row on the root list (pins come before it there)
+			SyncManager.checkAndStartSync(browser, 2)
 
 			assert.same({ two.url }, browser.fetched)
 		end)

@@ -63,6 +63,8 @@ function OPDS:init()
     self.servers = self.opds_settings:readSetting("servers", Constants.DEFAULT_SERVERS)
     self.downloads = self.opds_settings:readSetting("downloads", {})
     self.pending_syncs = self.opds_settings:readSetting("pending_syncs", {})
+    -- Feeds pinned to the root list, see core/pin_manager.lua
+    self.pinned_feeds = self.opds_settings:readSetting("pinned_feeds", {})
 
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
@@ -208,6 +210,7 @@ function OPDS:_createBrowserInstance()
         downloads = self.downloads,
         settings = self.settings,
         pending_syncs = self.pending_syncs,
+        pinned_feeds = self.pinned_feeds,
         title = _("OPDS Plus Catalog"),
         is_popout = false,
         is_borderless = true,

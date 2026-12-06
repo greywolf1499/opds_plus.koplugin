@@ -48,6 +48,22 @@ local function addBatchButtons(buttons, browser, close)
 	table.insert(buttons, {})
 end
 
+-- Pin to catalog list, for a feed that can be pinned (not search results)
+-- @param close function Closes the menu
+local function addPinButton(buttons, browser, catalog_url, close)
+	if not (browser.canPinFeed and browser:canPinFeed()) then
+		return
+	end
+	table.insert(buttons, { {
+		text = Constants.ICONS.PIN .. " " .. _("Pin to catalog list"),
+		callback = function()
+			close()
+			browser:pinFeed(catalog_url, browser.catalog_title)
+		end,
+		align = "left",
+	} })
+end
+
 -- Build the main OPDS menu (shown at root level)
 -- @param browser table OPDSBrowser instance
 -- @return table ButtonDialog widget
@@ -159,6 +175,9 @@ function OPDSMenuBuilder.buildFacetMenu(browser, catalog_url, has_covers)
 		end,
 		align = "left",
 	} })
+	addPinButton(buttons, browser, catalog_url, function()
+		UIManager:close(dialog)
+	end)
 	table.insert(buttons, {})
 
 	-- Add search option if available
@@ -256,6 +275,9 @@ function OPDSMenuBuilder.buildCatalogMenu(browser, catalog_url, has_covers)
 		end,
 		align = "left",
 	} })
+	addPinButton(buttons, browser, catalog_url, function()
+		UIManager:close(dialog)
+	end)
 
 	dialog = ButtonDialog:new {
 		buttons = buttons,

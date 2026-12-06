@@ -147,7 +147,8 @@ Replacing the listing or closing its browser releases unused images. This does n
 ## Catalogs
 
 - **Add catalog** is in the menu at the top left of the list of catalogs. Inside a catalog, the same menu's
-  **Add catalog** saves the page you are on as a catalog of its own.
+  **Add catalog** saves the page you are on as a catalog of its own, and **Pin to catalog list** pins it
+  (see [Pinned feeds](#pinned-feeds)).
 - Long-press a catalog to edit, delete or sync it.
 - **Settings → Catalogs → Default catalog** opens your favourite catalog straight away when you browse
   catalogs. Press Back for the list.
@@ -165,6 +166,25 @@ download setting. It does not speed up the server itself, and final widget const
 thread.
 
 ![Facets of a catalog](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/opds2_facets.png)
+
+### Pinned feeds
+
+Pin the feeds you open most, such as a shelf, a series, a Calibre-Web Magic Shelf or Komga's **Keep Reading**,
+to reach them in one tap:
+
+- long-press the feed inside its catalog, check the name and tap **Pin**; or open it and tap
+  **Pin to catalog list** in the menu at the top left.
+- Pins are listed at the top of the list of catalogs, under **Downloads**, each with a pin icon and the name of
+  its catalog. Tapping one opens the feed as a page of that catalog: Back walks up to the list of catalogs.
+- A pin keeps no password of its own. It opens with the username, password and custom headers of its
+  catalog, sent only to that catalog's server, so changing them in the catalog's **Edit** dialog changes them
+  for its pins too. Renaming the catalog or changing its address keeps its pins.
+- Long-press a pin to **Rename**, **Unpin**, **Move up** or **Move down**. **Settings → Catalogs → Pinned
+  feeds** lists them all and offers the same.
+- Deleting a catalog leaves its pins marked **Catalog removed**; tapping one offers to unpin it.
+- Search results can't be pinned, as the search would be repeated with the same words each time.
+- An OPDS 2.0 shelf (a group of books in a Komga or other OPDS 2.0 feed) is pinned by its place in the feed.
+  If the server later lists its shelves in another order, the pin may open a different shelf.
 
 ### Browsing offline
 

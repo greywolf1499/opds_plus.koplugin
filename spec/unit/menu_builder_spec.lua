@@ -8,6 +8,7 @@ describe("the catalog menus", function()
 
 	local DOWNLOAD_ALL = "\u{2B07} Download all books…"
 	local SELECT = "\u{2611} Select books…"
+	local PIN = "\u{F08D} Pin to catalog list"
 
 	local function texts(dialog)
 		local result = {}
@@ -63,6 +64,28 @@ describe("the catalog menus", function()
 				assert.not_equal(DOWNLOAD_ALL, rows[1])
 				for _, text in ipairs(rows) do
 					assert.not_equal(SELECT, text)
+				end
+			end)
+
+			it("offers to pin the feed it shows to the catalog list", function()
+				browser.catalog_title = "Fiction"
+				browser.canPinFeed = function() return true end
+				browser.pinFeed = function(_, url, title)
+					called[#called + 1] = "pin " .. url .. " as " .. title
+				end
+				local dialog = MenuBuilder[build](browser, "/fiction", false)
+
+				ui:press(dialog, PIN)
+
+				assert.same({ "pin /fiction as Fiction" }, called)
+				assert.same({ dialog }, ui.closed)
+			end)
+
+			it("does not offer to pin a feed that cannot be pinned, like search results", function()
+				browser.canPinFeed = function() return false end
+
+				for _, text in ipairs(texts(MenuBuilder[build](browser, "/fiction", false))) do
+					assert.not_equal(PIN, text)
 				end
 			end)
 		end)

@@ -151,6 +151,7 @@ local Constants = {
 		STREAM_NEXT = "\u{23E9}", -- Double triangle right
 		STREAM_RESUME = "\u{25B6}", -- Play triangle
 		SERIES = "\u{2756}", -- Black diamond minus white X, drawn by the bundled FreeSans/FreeSerif fonts
+		PIN = "\u{F08D}", -- Thumbtack, drawn by the bundled nerdfonts/symbols.ttf fallback font
 	},
 
 	-- Default Display Values

@@ -518,9 +518,14 @@ describe("KOReader contract", function()
 			end
 			table.sort(missing)
 			assert.same({}, missing)
-			for _, field in ipairs({ "keep_menu_open", "checked_func", "radio", "text_func", "enabled_func" }) do
+			for _, field in ipairs({ "keep_menu_open", "checked_func", "radio", "text_func", "enabled_func", "enabled" }) do
 				assert.is_true(fields[field], field .. " is no longer used: the check proves less than it claims")
 			end
+		end)
+
+		it("greys out a button given enabled = false, as the pin dialog's Move up / Move down", function()
+			local buttontable = read(KOREADER .. "/frontend/ui/widget/buttontable.lua")
+			assert.truthy(buttontable:find("enabled = btn_entry%.enabled,"))
 		end)
 
 		it("hands an item's callback the menu, which can repaint its items", function()

@@ -26,6 +26,7 @@
 - **Downloaded Books Marked**: Books already on the device get a ✓ on their cover (or at the end of their row), and their details offer **Open** to read them straight away
 - **Download Many Books at Once**: Download every book of a catalog page, or tick the ones you want, in the format you pick, skipping the books already on the device
 - **Offline Copies**: Catalog pages you open are kept on the device, so they open at once next time, are checked with the server in the background, and can be browsed with Wi-Fi off or the server down
+- **Pinned Feeds**: Pin a feed found inside a catalog, such as a shelf, a series or Komga's Keep Reading, to the top of the list of catalogs and open it with one tap, logged in as its catalog
 - **Series and Authors**: Every author of a book is listed. When the catalog provides it, the series and the book's number in it, such as ❖ Dune Chronicles #2, show in List View and in the Book Info Dialog (read from Calibre and Calibre-Web style descriptions, `dc:series` elements and Grimmory feeds)
 - **Sync Gesture Actions**: Trigger sync-related actions directly from configured gestures
 - **Keyboard and D-pad Navigation**: Browse catalogs on devices with hardware keys, without the touchscreen
@@ -222,6 +223,7 @@ settings in a row.
 
 #### Catalogs
 - **Default catalog** (new in 1.3.0): Choose the catalog you use most and it opens as soon as you open **OPDS Plus Catalog → Browse catalogs** (or its gesture), so you don't have to tap it every time. Press Back to return to the list of catalogs and pick another one. Choose **None** to always start from the list.
+- **Pinned feeds** (new in 1.7.0): the feeds pinned to the list of catalogs, each with the name of its catalog. Tap one to rename, move or unpin it. To pin a feed, long-press it inside a catalog, or open it and tap **Pin to catalog list** in the menu at the top left. A pin opens with the username, password and headers of its catalog, and is marked **catalog removed** once that catalog is deleted.
 - **Offline copies** (new in 1.7.0): catalog pages you open are kept on the device, in `<KOReader data dir>/cache/opds_plus/feeds`.
   - **Keep offline copies of catalog pages**: enabled by default. Turning it off removes the copies.
   - **Show saved pages first**: enabled by default. A page with a copy shows at once, and OPDS Plus asks the server in the background whether it changed (one request, which the server answers with "not modified" when it tags or dates its pages). A page that changed is redrawn once, in place, if you are still on its first page with nothing else open. Turned off, pages come from the server first and the copy only stands in when the server does not answer. Android always works that way.
@@ -339,7 +341,7 @@ This is not a limit on KOReader's total RAM use.
    - **Keep offline copies**, ticked for catalogs without a login (see [Offline copies](#catalogs))
 4. The new catalog will appear in your catalog list. Long-press it to edit or delete it
 
-Inside a catalog, the same menu's **Add catalog** saves the page you are on as a catalog of its own.
+Inside a catalog, the same menu's **Add catalog** saves the page you are on as a catalog of its own, and **Pin to catalog list** lists it above your catalogs instead, using the login of the catalog it belongs to (see [Pinned feeds](#catalogs)).
 
 #### Custom HTTP Headers (New in 1.3.0)
 
@@ -395,6 +397,7 @@ opds_plus.koplugin/
 │   ├── feed_fetcher.lua
 │   ├── navigation_handler.lua
 │   ├── parser.lua
+│   ├── pin_manager.lua
 │   ├── state_manager.lua
 │   ├── stream_progress.lua
 │   ├── stream_sync.lua
@@ -433,6 +436,7 @@ opds_plus.koplugin/
 │   │   ├── download_builder.lua
 │   │   ├── folder_template_dialog.lua
 │   │   ├── menu_builder.lua
+│   │   ├── pin_dialog.lua
 │   │   ├── release_notes.lua
 │   │   ├── settings_dialogs.lua
 │   │   └── update_dialog.lua
@@ -463,6 +467,7 @@ Settings are stored in: `<KOReader data dir>/settings/opdsplus.lua`
 
 This file contains:
 - Catalog list, including each catalog's custom HTTP headers
+- Pinned feeds (their name, address and catalog, without credentials)
 - Download history
 - Display preferences
 - Font settings

@@ -682,9 +682,9 @@ describe("NavigationHandler.applyCatalog", function()
 		assert.equal("catalog menu", apply({ { text = "Shelf", url = "/shelf", cover_url = "/c.jpg" } }))
 	end)
 
-	it("offers to add a feed of plain links as a catalog", function()
-		assert.equal("add /fiction", apply({ { text = "Shelf", url = "/shelf" } }))
-		assert.equal("plus", browser.title_bar_left_icon)
+	it("shows the catalog menu for a feed of plain links, which it offers to add as a catalog or pin", function()
+		assert.equal("catalog menu", apply({ { text = "Shelf", url = "/shelf" } }))
+		assert.equal("appbar.menu", browser.title_bar_left_icon)
 	end)
 
 	it("shows the facets when the catalog has some", function()

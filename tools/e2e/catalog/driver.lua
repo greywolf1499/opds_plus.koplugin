@@ -6444,6 +6444,249 @@ local function batch_steps()
     return steps
 end
 
+-- Pinned feeds: pin a feed by long-press and from the menu, open it with its catalog's login, rename, move
+-- and unpin it, and the pins left when their catalog is deleted.
+local function pins_steps()
+    local c = checker("pins")
+    local LuaSettings = require("luasettings")
+    -- Its own origin, so its headers and login go only to it and deleting it really leaves its pins without
+    -- a catalog (Mock Library has the same address on 127.0.0.1)
+    local OTHER = BASE:gsub("127%.0%.0%.1", "localhost")
+    local AUTHORIZATION = ("Authorization: Basic cmVhZGVyOnNlY3JldA=="):lower() -- reader:secret
+    local p, b, server, saved_pins
+
+    local function top()
+        local stack = UIManager._window_stack
+        return stack[#stack] and stack[#stack].widget
+    end
+
+    local function window_titled(title)
+        for i = #UIManager._window_stack, 1, -1 do
+            local widget = UIManager._window_stack[i].widget
+            if type(widget) == "table" and widget.title == title then return widget end
+        end
+    end
+
+    local function button(root, text)
+        local seen = {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return nil end
+            seen[widget] = true
+            if widget.text == text and type(widget.callback) == "function" then return widget end
+            for _, child in ipairs(widget) do
+                local found = walk(child)
+                if found then return found end
+            end
+        end
+        return walk(root)
+    end
+
+    local function loaded(title)
+        return function()
+            return not b._catalog_job and b.catalog_title == title and #b.item_table > 0
+        end
+    end
+
+    local function listing_text()
+        local lines = {}
+        for _, item in ipairs(b.item_table) do lines[#lines + 1] = (item.text or ""):lower() end
+        return table.concat(lines, "\n")
+    end
+
+    local function root_kinds()
+        local kinds = {}
+        for _, item in ipairs(b.item_table) do kinds[#kinds + 1] = tostring(item.kind) end
+        return table.concat(kinds, ",")
+    end
+
+    local function root_catalog(title)
+        for _, item in ipairs(b.item_table) do
+            if item.kind == "catalog" and item.text == title then return item end
+        end
+    end
+
+    local steps = {
+        function()
+            current = "pins"
+            p = plugin()
+            close_window_with_text("Documents will be rendered")
+            close_browser(p)
+            saved_pins = {}
+            for index = #p.pinned_feeds, 1, -1 do
+                table.insert(saved_pins, 1, table.remove(p.pinned_feeds, index))
+            end
+            server = {
+                title = "Pinned Source",
+                url = OTHER .. "/opds/",
+                username = "reader",
+                password = "secret",
+                headers = { { name = "X-Pin-Test", value = "from-catalog" } },
+            }
+            table.insert(p.servers, server)
+            b = open_browser()
+            c.check("root.no_pins", root_kinds():find("pin", 1, true) == nil, root_kinds())
+            b:onMenuSelect(find_item(b, "Pinned Source"))
+        end,
+        function(advance)
+            wait_for(loaded("Pinned Source"), 30, function(ok)
+                c.check("catalog.opened", ok, b.catalog_title)
+                -- Long-press on a feed of the catalog offers to pin it under its own name
+                b:onMenuHold(find_item(b, "Echo request headers"))
+                local dialog = window_titled("Pin to catalog list")
+                c.check("hold.dialog", dialog ~= nil, top() and top().title)
+                c.check("hold.name_offered", dialog and dialog:getInputText() == "Echo request headers",
+                    dialog and dialog:getInputText())
+                UIManager:scheduleIn(1, function()
+                    shot("pins_dialog")
+                    reset_toasts()
+                    c.check("hold.pin_pressed", dialog ~= nil and press_button(dialog, "Pin", true) == true)
+                    local pin = p.pinned_feeds[1]
+                    c.check("hold.pinned", #p.pinned_feeds == 1 and pin.url == OTHER .. "/opds/echo",
+                        #p.pinned_feeds .. " " .. tostring(pin and pin.url))
+                    c.check("hold.linked", pin and pin.catalog == server.url and pin.catalog_title == "Pinned Source")
+                    c.check("hold.no_credentials", pin and pin.username == nil and pin.password == nil
+                        and pin.headers == nil)
+                    c.check("hold.toast", window_has_text("Pinned to the catalog list."))
+                    close_window_with_text("Pinned to the catalog list.")
+                    b:onMenuSelect(find_item(b, "Series and authors"))
+                    advance()
+                end)
+            end)
+            return "async"
+        end,
+        function(advance)
+            wait_for(loaded("Series and authors"), 30, function(ok)
+                c.check("series.opened", ok, b.catalog_title)
+                -- The menu of the page shown pins that page
+                b.onLeftButtonTap()
+                c.check("menu.pin_pressed", press_button(top(), "Pin to catalog list") == true)
+                local dialog = window_titled("Pin to catalog list")
+                c.check("menu.name_offered", dialog and dialog:getInputText() == "Series and authors",
+                    dialog and dialog:getInputText())
+                c.check("menu.pin_confirmed", dialog ~= nil and press_button(dialog, "Pin", true) == true)
+                c.check("menu.pinned", #p.pinned_feeds == 2 and p.pinned_feeds[2].url == OTHER .. "/opds/series",
+                    #p.pinned_feeds)
+                close_window_with_text("Pinned to the catalog list.")
+                advance()
+            end)
+            return "async"
+        end,
+        function(advance)
+            close_browser(p)
+            b = open_browser()
+            c.check("root.order", root_kinds():match("^downloads,pin,pin,catalog") ~= nil, root_kinds())
+            local first = b.item_table[2]
+            c.check("root.pin_text", first.text:find("Echo request headers", 1, true) ~= nil, first.text)
+            c.check("root.pin_catalog", first.mandatory == "Pinned Source", first.mandatory)
+            UIManager:scheduleIn(1, function()
+                shot("pins_root")
+                -- A pin opens with its catalog's login and headers
+                b:onMenuSelect(b.item_table[2])
+                wait_for(loaded("Echo request headers"), 30, function(ok)
+                    c.check("open.loaded", ok, b.catalog_title)
+                    local listing = listing_text()
+                    c.check("open.headers", listing:find("x-pin-test: from-catalog", 1, true) ~= nil, listing)
+                    c.check("open.login", listing:find(AUTHORIZATION, 1, true) ~= nil, listing)
+                    c.check("open.root_catalog", b.root_catalog_url == server.url
+                        and b.root_catalog_title == "Pinned Source", tostring(b.root_catalog_url))
+                    c.check("open.one_level", #b.paths == 1, #b.paths)
+                    -- Back returns to the list of catalogs
+                    b:onReturn()
+                    c.check("back.root", #b.paths == 0 and root_kinds():match("^downloads,pin,pin") ~= nil,
+                        #b.paths .. " " .. root_kinds())
+                    advance()
+                end)
+            end)
+            return "async"
+        end,
+        function(advance)
+            -- Long-press on a pin: rename, unpin, move
+            b:onMenuHold(b.item_table[2])
+            local actions = window_titled("Echo request headers")
+            c.check("actions.shown", actions ~= nil, top() and top().title)
+            local up, down = actions and button(actions, "Move up"), actions and button(actions, "Move down")
+            c.check("actions.first_cannot_move_up", up and up.enabled == false)
+            c.check("actions.can_move_down", down and down.enabled ~= false)
+            UIManager:scheduleIn(1, function()
+                shot("pins_actions")
+                c.check("move.pressed", actions ~= nil and press_button(actions, "Move down", true) == true)
+                c.check("move.saved", p.pinned_feeds[2].title == "Echo request headers", p.pinned_feeds[1].title)
+                c.check("move.shown", b.item_table[3].text:find("Echo request headers", 1, true) ~= nil,
+                    b.item_table[3].text)
+                b:onMenuHold(b.item_table[3])
+                c.check("rename.pressed", press_button(window_titled("Echo request headers"), "Rename", true) == true)
+                local dialog = window_titled("Rename pinned feed")
+                c.check("rename.dialog", dialog ~= nil, top() and top().title)
+                if dialog then
+                    dialog:setInputText("Headers echo")
+                    c.check("rename.confirmed", press_button(dialog, "Rename", true) == true)
+                end
+                c.check("rename.saved", p.pinned_feeds[2].title == "Headers echo", p.pinned_feeds[2].title)
+                c.check("rename.shown", b.item_table[3].text:find("Headers echo", 1, true) ~= nil, b.item_table[3].text)
+                advance()
+            end)
+            return "async"
+        end,
+        function()
+            -- Saved with the settings, and listed in Settings › Catalogs › Pinned feeds
+            p:onFlushSettings()
+            local stored = LuaSettings:open(p.opds_settings_file):readSetting("pinned_feeds") or {}
+            c.check("saved.count", #stored == 2, #stored)
+            c.check("saved.order", stored[1] and stored[1].title == "Series and authors"
+                and stored[2] and stored[2].title == "Headers echo")
+            c.check("saved.no_password", stored[1] and stored[1].password == nil and stored[2].password == nil)
+            local entry = find_menu_entry(p, { "Settings", "Catalogs", "Pinned feeds" })
+            local list = entry and entry.sub_item_table_func and entry.sub_item_table_func() or {}
+            c.check("settings.listed", #list == 2 and list[1].text == "Series and authors (Pinned Source)"
+                and list[2].text == "Headers echo (Pinned Source)", list[1] and list[1].text)
+        end,
+        function(advance)
+            -- Deleting the catalog leaves its pins, marked as without a catalog
+            b:onMenuHold(root_catalog("Pinned Source"))
+            c.check("delete.pressed", press_button(window_titled("Pinned Source"), "Delete", true) == true)
+            c.check("delete.confirmed", press_button(window_with_text("Delete OPDS catalog?"), "Delete", true) == true)
+            local gone = true
+            for _, candidate in ipairs(p.servers) do
+                if candidate == server then gone = false end
+            end
+            c.check("delete.catalog_gone", gone)
+            c.check("delete.pins_kept", #p.pinned_feeds == 2, #p.pinned_feeds)
+            c.check("delete.marked", b.item_table[2].mandatory == "Catalog removed"
+                and b.item_table[3].mandatory == "Catalog removed", b.item_table[2].mandatory)
+            UIManager:scheduleIn(1, function()
+                shot("pins_removed")
+                -- Tapping one offers to unpin it
+                b:onMenuSelect(b.item_table[2])
+                local ask = window_with_text("The catalog of this pinned feed was removed. Unpin it?")
+                c.check("broken.asks", ask ~= nil)
+                c.check("broken.unpinned", ask ~= nil and press_button(ask, "Unpin", true) == true
+                    and #p.pinned_feeds == 1 and p.pinned_feeds[1].title == "Headers echo", #p.pinned_feeds)
+                c.check("broken.shown", root_kinds():match("^downloads,pin,catalog") ~= nil, root_kinds())
+                -- And Unpin from a pin's long-press
+                b:onMenuHold(b.item_table[2])
+                c.check("unpin.pressed", press_button(window_titled("Headers echo"), "Unpin", true) == true)
+                local confirm = window_with_text("Unpin “Headers echo”?")
+                c.check("unpin.confirmed", confirm ~= nil and press_button(confirm, "Unpin", true) == true)
+                c.check("unpin.done", #p.pinned_feeds == 0, #p.pinned_feeds)
+                c.check("unpin.shown", root_kinds():find("pin", 1, true) == nil, root_kinds())
+                c.check("unpin.dialog_closed", window_titled("Headers echo") == nil)
+                advance()
+            end)
+            return "async"
+        end,
+        function()
+            for index = #p.servers, 1, -1 do
+                if p.servers[index] == server then table.remove(p.servers, index) end
+            end
+            for index = #p.pinned_feeds, 1, -1 do table.remove(p.pinned_feeds, index) end
+            for _, pin in ipairs(saved_pins) do table.insert(p.pinned_feeds, pin) end
+            close_browser(p)
+            c.finish()
+        end,
+    }
+    return steps
+end
+
 local EXTRA = {
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },
@@ -6481,6 +6724,7 @@ local EXTRA = {
     { name = "streamresume", steps = streamresume_steps },
     { name = "badges", steps = badges_steps },
     { name = "batch", steps = batch_steps },
+    { name = "pins", steps = pins_steps },
     { name = "delsettings", steps = delsettings_steps },
     { name = "parandroid", steps = parandroid_steps },
 }
