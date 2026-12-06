@@ -12,9 +12,18 @@ local T = require("ffi/util").template
 
 local SettingsDialogs = {}
 
+-- Each dialog takes an optional `on_change`, called once it has saved a new value, so the menu that
+-- opened it can show the value.
+local function changed(on_change)
+	if on_change then
+		on_change()
+	end
+end
+
 --- Show cover size preset selection menu
 -- @param plugin table Plugin instance (OPDS main)
-function SettingsDialogs.showCoverSizeMenu(plugin)
+-- @param on_change function|nil Called after a new size is saved
+function SettingsDialogs.showCoverSizeMenu(plugin, on_change)
 	local current_preset = plugin:getCurrentPresetName()
 	local current_ratio = plugin:getCoverHeightRatio()
 
@@ -34,6 +43,7 @@ function SettingsDialogs.showCoverSizeMenu(plugin)
 		builder:addButton(button_text, function()
 			UIManager:close(plugin.cover_size_dialog)
 			plugin:setCoverHeightRatio(preset.ratio, preset.name)
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Cover size set to %1 (%2%).\n\n%3\n\nChanges will apply when you next browse a catalog."),
 					preset.name,
@@ -54,7 +64,7 @@ function SettingsDialogs.showCoverSizeMenu(plugin)
 
 	builder:addButton(custom_button_text, function()
 		UIManager:close(plugin.cover_size_dialog)
-		SettingsDialogs.showCustomSizeDialog(plugin)
+		SettingsDialogs.showCustomSizeDialog(plugin, on_change)
 	end)
 
 	plugin.cover_size_dialog = builder:build()
@@ -63,7 +73,8 @@ end
 
 --- Show custom cover size spinner dialog
 -- @param plugin table Plugin instance (OPDS main)
-function SettingsDialogs.showCustomSizeDialog(plugin)
+-- @param on_change function|nil Called after a new size is saved
+function SettingsDialogs.showCustomSizeDialog(plugin, on_change)
 	local current_ratio = plugin:getCoverHeightRatio()
 	local current_percent = math.floor(current_ratio * 100)
 	local spin_widget
@@ -81,6 +92,7 @@ function SettingsDialogs.showCustomSizeDialog(plugin)
 		callback = function(spin)
 			local new_ratio = spin.value / 100
 			plugin:setCoverHeightRatio(new_ratio, "Custom")
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Cover size set to Custom (%1%).\n\nChanges will apply when you next browse a catalog."),
 					spin.value),
@@ -90,7 +102,7 @@ function SettingsDialogs.showCustomSizeDialog(plugin)
 		extra_text = _("Back to Presets"),
 		extra_callback = function()
 			UIManager:close(spin_widget)
-			SettingsDialogs.showCoverSizeMenu(plugin)
+			SettingsDialogs.showCoverSizeMenu(plugin, on_change)
 		end,
 	}
 	UIManager:show(spin_widget)
@@ -100,7 +112,8 @@ end
 -- @param plugin table Plugin instance
 -- @param setting_key string Setting key (e.g., "title_font")
 -- @param title string Dialog title
-function SettingsDialogs.showFontSelectionMenu(plugin, setting_key, title)
+-- @param on_change function|nil Called after a new font is saved
+function SettingsDialogs.showFontSelectionMenu(plugin, setting_key, title, on_change)
 	local current_font = plugin:getSetting(setting_key)
 	local available_fonts = plugin:getAvailableFonts()
 
@@ -118,6 +131,7 @@ function SettingsDialogs.showFontSelectionMenu(plugin, setting_key, title)
 		builder:addButton(button_text, function()
 			UIManager:close(plugin.font_dialog)
 			plugin:saveSetting(setting_key, font_info.value)
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("%1 set to:\n%2\n\nChanges will apply when you next browse a catalog."),
 					title,
@@ -143,7 +157,8 @@ end
 -- @param min_size number Minimum font size
 -- @param max_size number Maximum font size
 -- @param default_size number Default font size
-function SettingsDialogs.showSizeSelectionMenu(plugin, setting_key, title, min_size, max_size, default_size)
+-- @param on_change function|nil Called after a new size is saved
+function SettingsDialogs.showSizeSelectionMenu(plugin, setting_key, title, min_size, max_size, default_size, on_change)
 	local current_size = plugin:getSetting(setting_key)
 
 	local spin_widget = SpinWidget:new {
@@ -159,6 +174,7 @@ function SettingsDialogs.showSizeSelectionMenu(plugin, setting_key, title, min_s
 		default_value = default_size,
 		callback = function(spin)
 			plugin:saveSetting(setting_key, spin.value)
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("%1 set to %2pt.\n\nChanges will apply when you next browse a catalog."),
 					title,
@@ -172,7 +188,8 @@ end
 
 --- Show grid layout preset menu
 -- @param plugin table Plugin instance
-function SettingsDialogs.showGridLayoutMenu(plugin)
+-- @param on_change function|nil Called after a new layout is saved
+function SettingsDialogs.showGridLayoutMenu(plugin, on_change)
 	local current_columns = plugin.settings.grid_columns or 3
 	local current_preset = plugin.settings.grid_size_preset or "Balanced"
 
@@ -199,6 +216,7 @@ function SettingsDialogs.showGridLayoutMenu(plugin)
 			plugin.settings.grid_size_preset = preset.name
 			plugin.opds_settings:saveSetting("settings", plugin.settings)
 			plugin.opds_settings:flush()
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Grid layout set to %1\n\n%2\n\nChanges will apply when you next browse a catalog in grid view."),
 					preset.name, preset.desc),
@@ -218,7 +236,7 @@ function SettingsDialogs.showGridLayoutMenu(plugin)
 
 	builder:addButton(custom_text, function()
 		UIManager:close(plugin.grid_layout_dialog)
-		SettingsDialogs.showGridColumnsMenu(plugin)
+		SettingsDialogs.showGridColumnsMenu(plugin, on_change)
 	end)
 
 	plugin.grid_layout_dialog = builder:build()
@@ -227,7 +245,8 @@ end
 
 --- Show custom grid columns menu
 -- @param plugin table Plugin instance
-function SettingsDialogs.showGridColumnsMenu(plugin)
+-- @param on_change function|nil Called after a new column count is saved
+function SettingsDialogs.showGridColumnsMenu(plugin, on_change)
 	local current_columns = plugin.settings.grid_columns or 3
 
 	local builder = ButtonDialogBuilder:new()
@@ -254,6 +273,7 @@ function SettingsDialogs.showGridColumnsMenu(plugin)
 			plugin.settings.grid_size_preset = "Custom"
 			plugin.opds_settings:saveSetting("settings", plugin.settings)
 			plugin.opds_settings:flush()
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Grid columns set to %1 (Custom).\n\nChanges will apply when you next browse a catalog in grid mode."), cols),
 				timeout = 2,
@@ -264,7 +284,7 @@ function SettingsDialogs.showGridColumnsMenu(plugin)
 	builder:addSeparator()
 	builder:addBackButton("← " .. _("Back to Presets"), function()
 		UIManager:close(plugin.grid_columns_dialog)
-		SettingsDialogs.showGridLayoutMenu(plugin)
+		SettingsDialogs.showGridLayoutMenu(plugin, on_change)
 	end)
 
 	plugin.grid_columns_dialog = builder:build()
@@ -273,7 +293,8 @@ end
 
 --- Show grid border style menu
 -- @param plugin table Plugin instance
-function SettingsDialogs.showGridBorderMenu(plugin)
+-- @param on_change function|nil Called after a new border setting is saved
+function SettingsDialogs.showGridBorderMenu(plugin, on_change)
 	local current_style = plugin.settings.grid_border_style or "none"
 	local current_size = plugin.settings.grid_border_size or 2
 	local current_color = plugin.settings.grid_border_color or "dark_gray"
@@ -294,6 +315,7 @@ function SettingsDialogs.showGridBorderMenu(plugin)
 		plugin.settings.grid_border_style = style.id
 		plugin.opds_settings:saveSetting("settings", plugin.settings)
 		plugin.opds_settings:flush()
+		changed(on_change)
 		UIManager:show(InfoMessage:new {
 			text = T(_("Border style set to: %1\n\n%2\n\nChanges will apply when you next browse a catalog in grid view."),
 				style.name, style.desc),
@@ -310,7 +332,7 @@ function SettingsDialogs.showGridBorderMenu(plugin)
 		-- Border Size
 		builder:addButton(T(_("Border Thickness: %1px"), current_size), function()
 			UIManager:close(plugin.grid_border_dialog)
-			SettingsDialogs.showGridBorderSizeMenu(plugin)
+			SettingsDialogs.showGridBorderSizeMenu(plugin, on_change)
 		end)
 
 		-- Border Color
@@ -319,7 +341,7 @@ function SettingsDialogs.showGridBorderMenu(plugin)
 			_("Black")
 		builder:addButton(T(_("Border Color: %1"), color_display), function()
 			UIManager:close(plugin.grid_border_dialog)
-			SettingsDialogs.showGridBorderColorMenu(plugin)
+			SettingsDialogs.showGridBorderColorMenu(plugin, on_change)
 		end)
 	end
 
@@ -329,7 +351,8 @@ end
 
 --- Show border thickness spinner
 -- @param plugin table Plugin instance
-function SettingsDialogs.showGridBorderSizeMenu(plugin)
+-- @param on_change function|nil Called after a new thickness is saved
+function SettingsDialogs.showGridBorderSizeMenu(plugin, on_change)
 	local current_size = plugin.settings.grid_border_size or 2
 	local spin_widget
 	spin_widget = SpinWidget:new {
@@ -347,6 +370,7 @@ function SettingsDialogs.showGridBorderSizeMenu(plugin)
 			plugin.settings.grid_border_size = spin.value
 			plugin.opds_settings:saveSetting("settings", plugin.settings)
 			plugin.opds_settings:flush()
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Border thickness set to %1px.\n\nChanges will apply when you next browse a catalog in grid view."),
 					spin.value),
@@ -356,7 +380,7 @@ function SettingsDialogs.showGridBorderSizeMenu(plugin)
 		extra_text = _("Back to Borders"),
 		extra_callback = function()
 			UIManager:close(spin_widget)
-			SettingsDialogs.showGridBorderMenu(plugin)
+			SettingsDialogs.showGridBorderMenu(plugin, on_change)
 		end,
 	}
 	UIManager:show(spin_widget)
@@ -364,7 +388,8 @@ end
 
 --- Show border color selection menu
 -- @param plugin table Plugin instance
-function SettingsDialogs.showGridBorderColorMenu(plugin)
+-- @param on_change function|nil Called after a new color is saved
+function SettingsDialogs.showGridBorderColorMenu(plugin, on_change)
 	local current_color = plugin.settings.grid_border_color or "dark_gray"
 
 	local colors = {
@@ -381,6 +406,7 @@ function SettingsDialogs.showGridBorderColorMenu(plugin)
 		plugin.settings.grid_border_color = color.id
 		plugin.opds_settings:saveSetting("settings", plugin.settings)
 		plugin.opds_settings:flush()
+		changed(on_change)
 		UIManager:show(InfoMessage:new {
 			text = T(_("Border color set to: %1\n\n%2\n\nChanges will apply when you next browse a catalog in grid view."),
 				color.name, color.desc),
@@ -391,7 +417,7 @@ function SettingsDialogs.showGridBorderColorMenu(plugin)
 	builder:addSeparator()
 	builder:addBackButton("← " .. _("Back to Border Settings"), function()
 		UIManager:close(plugin.grid_border_color_dialog)
-		SettingsDialogs.showGridBorderMenu(plugin)
+		SettingsDialogs.showGridBorderMenu(plugin, on_change)
 	end)
 
 	plugin.grid_border_color_dialog = builder:build()
@@ -400,7 +426,8 @@ end
 
 --- Show cover cache size spinner (MB)
 -- @param plugin table Plugin instance
-function SettingsDialogs.showCoverCacheSizeDialog(plugin)
+-- @param on_change function|nil Called after a new size is saved
+function SettingsDialogs.showCoverCacheSizeDialog(plugin, on_change)
 	local current_mb = plugin:getSetting("cover_cache_max_mb") or Constants.COVER_CACHE.DEFAULT_MAX_MB
 
 	local spin_widget = SpinWidget:new {
@@ -416,6 +443,7 @@ function SettingsDialogs.showCoverCacheSizeDialog(plugin)
 		default_value = Constants.COVER_CACHE.DEFAULT_MAX_MB,
 		callback = function(spin)
 			plugin:saveSetting("cover_cache_max_mb", spin.value)
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Cover cache size set to %1 MB."), spin.value),
 				timeout = 2,
@@ -428,7 +456,8 @@ end
 
 --- Show cover cache TTL spinner (minutes)
 -- @param plugin table Plugin instance
-function SettingsDialogs.showCoverCacheTTLDialog(plugin)
+-- @param on_change function|nil Called after a new TTL is saved
+function SettingsDialogs.showCoverCacheTTLDialog(plugin, on_change)
 	local current_ttl = plugin:getSetting("cover_cache_ttl_minutes") or Constants.COVER_CACHE.DEFAULT_TTL_MINUTES
 
 	local spin_widget = SpinWidget:new {
@@ -444,6 +473,7 @@ function SettingsDialogs.showCoverCacheTTLDialog(plugin)
 		default_value = Constants.COVER_CACHE.DEFAULT_TTL_MINUTES,
 		callback = function(spin)
 			plugin:saveSetting("cover_cache_ttl_minutes", spin.value)
+			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Cover cache TTL set to %1 minutes."), spin.value),
 				timeout = 2,

@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 ### Changed
 
 - **Settings Menu Stays Open**: Closing the dialog of a setting (cover cache size and TTL, list cover size, grid layout and borders, title and info fonts and sizes) returns to the menu instead of leaving it closed. Thanks to @iav.
+- **Regrouped Settings**: **Settings** is now grouped into **Catalogs**, **Appearance** (display mode, list and grid views, fonts & text, navigation thumbnails), **Covers** (with a **Cover cache** submenu), **Downloads**, **Updates** and **Developer**. Entries show their current value, such as **Cache size: 64 MB** or **Title font: Default UI**, and update it as soon as a dialog applies a change. Labels use sentence case. Existing settings are kept.
 
 ### Fixed
 

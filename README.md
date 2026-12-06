@@ -193,79 +193,71 @@ On devices with hardware keys, you can browse without the touchscreen:
 Catalog requests, parsing and mapping run in a background process. While **Loading catalog...** is shown,
 tap or press a key to cancel; the current listing, page and navigation history stay in place.
 If background loading is unavailable, you can cancel or choose **Load** to try in the foreground.
-That fallback pauses input until the request finishes. This is separate from **Parallel Cover Downloads**.
+That fallback pauses input until the request finishes. This is separate from **Parallel cover downloads**.
 
 ### Customizing Settings
 
-Access settings from: **OPDS Plus Catalog → Settings**
+Access settings from: **OPDS Plus Catalog → Settings**. They are grouped into **Catalogs**, **Appearance**,
+**Covers** and **Downloads**, followed by **Updates**, **Developer** and **About**. Entries with a value show it
+(for example **Cache size: 64 MB**), and the menu stays open while you change them, so you can adjust several
+settings in a row.
 
-#### Default Catalog (New in 1.3.0)
-- **Default Catalog**: Choose the catalog you use most and it opens as soon as you open **OPDS Plus Catalog → Browse Catalogs** (or its gesture), so you don't have to tap it every time. Press Back to return to the list of catalogs and pick another one. Choose **None** to always start from the list.
+#### Catalogs
+- **Default catalog** (new in 1.3.0): Choose the catalog you use most and it opens as soon as you open **OPDS Plus Catalog → Browse catalogs** (or its gesture), so you don't have to tap it every time. Press Back to return to the list of catalogs and pick another one. Choose **None** to always start from the list.
 
-#### Display Mode
-- **List View**: Traditional list with covers on the left
-- **Grid View**: Visual grid layout with larger covers
-
-#### List View Settings
-- **Cover Size**: Choose from presets or set custom size
+#### Appearance
+- **Display mode**: **List** (traditional list with covers on the left) or **Grid** (visual grid with larger covers).
+- **List view → Cover size**: Choose from presets or set custom size
   - Compact (8%): More books per page
   - Regular (10%): Default balanced view
   - Large (15%): Easier to see cover details
   - Extra Large (20%): Maximum cover visibility
   - Custom: Fine-tune between 5-25%
-
-#### Cover Settings (New in 1.2.0)
-- **Prefer Large Covers**:
-  - Enabled: prioritizes higher-quality cover sources when available.
-  - Disabled: prefers faster thumbnail sources.
-- **Enable Cover Cache**:
-  - Enabled: reuses previously downloaded covers.
-  - Disabled: fetches covers from the server each time.
-- **Parallel Cover Downloads**:
-  - Enabled (default): downloads several covers at once, in background processes, so pages of covers fill in faster and a slow server does not freeze the screen.
-  - Disabled: downloads covers one at a time. Turn this off if covers stop loading or the device runs low on memory.
-- **Prefetch Neighboring Covers** (new in 1.6.0, off by default):
-  - While the current page is ready and input is idle, cache covers for one neighboring display page in the last navigation direction (initially forward).
-  - Requires **Enable Cover Cache** and **Parallel Cover Downloads**. It downloads bytes only, without decoding images or repainting, and shares the two-worker limit with visible covers.
-  - Changing pages, views or catalogs, opening book details, or closing the browser cancels obsolete warming. It does not fetch another catalog page just to find covers.
-- **Thumbnails on Navigation Entries**:
+- **Grid view → Layout**:
+  - Compact: 4 columns, more books visible
+  - Balanced: 3 columns, good middle ground (default)
+  - Spacious: 2 columns, larger covers
+  - Custom: Manual column selection (2-4)
+- **Grid view → Borders**:
+  - Style: None, Hash Grid, or Individual Tiles
+  - Thickness: 1-5 pixels
+  - Color: Light Gray, Dark Gray, or Black
+- **Fonts & text**:
+  - **Same font for titles and details**: match the font of the details (authors, series) to the title's
+  - **Title font**, **Title size** (12-24pt) and **Bold titles**
+  - **Details font** (when the fonts are separate), **Details size** (10-20pt), **Bold details** and **Details color** (Dark gray or Black)
+- **Thumbnails on navigation entries**:
   - Enabled (default): entries that open a list of books instead of being a book, such as a series or an author, show their thumbnail when the server provides one.
   - Disabled: only books show covers.
-- **Advanced Cache Controls**:
-  - Cache Size (MB)
-  - Cache TTL (minutes)
-  - Clear Cover Cache
+
+#### Covers (new in 1.2.0)
+- **Prefer large covers**:
+  - Enabled: prioritizes higher-quality cover sources when available.
+  - Disabled: prefers faster thumbnail sources.
+- **Parallel cover downloads**:
+  - Enabled (default): downloads several covers at once, in background processes, so pages of covers fill in faster and a slow server does not freeze the screen.
+  - Disabled: downloads covers one at a time. Turn this off if covers stop loading or the device runs low on memory.
+- **Prefetch neighboring covers** (new in 1.6.0, off by default):
+  - While the current page is ready and input is idle, cache covers for one neighboring display page in the last navigation direction (initially forward).
+  - Requires **Enable cover cache** and **Parallel cover downloads**. It downloads bytes only, without decoding images or repainting, and shares the two-worker limit with visible covers.
+  - Changing pages, views or catalogs, opening book details, or closing the browser cancels obsolete warming. It does not fetch another catalog page just to find covers.
+- **Cover cache**:
+  - **Enable cover cache**: reuses previously downloaded covers (enabled by default); when disabled, covers are fetched from the server each time.
+  - **Cache size** (MB) and **Cache TTL** (minutes)
+  - **Clear cover cache**
 
 OPDS Plus limits retained decoded covers to 8 MiB per browser, independently of the disk
 cache size. Visible images and open dialogs keep their buffers even if they exceed that budget.
 Evicted covers are decoded again from the disk cache, or fetched again if disk caching is disabled.
 This is not a limit on KOReader's total RAM use.
 
-#### Grid View Settings
-- **Grid Layout**:
-  - Compact: 4 columns, more books visible
-  - Balanced: 3 columns, good middle ground (default)
-  - Spacious: 2 columns, larger covers
-  - Custom: Manual column selection (2-4)
+#### Downloads
+- **Save description with downloads** (new in 1.3.0):
+  - Enabled (default): the description a catalog gives for a book is saved with the downloaded file, so it shows in KOReader's **Book information**. A description the book already has, or one you edited yourself, is never replaced.
+  - KOReader marks a description saved this way with its pencil icon, like any customized property. To remove it from a book, long-press the description in **Book information** and tap **Reset custom**.
+  - Disabled: downloaded books are left as the server delivers them.
 
-- **Grid Borders**:
-  - Style: None, Hash Grid, or Individual Tiles
-  - Thickness: 1-5 pixels
-  - Color: Light Gray, Dark Gray, or Black
-
-#### Font & Text Settings
-- **Use Same Font for All**: Match title and detail fonts
-- **Title Settings**:
-  - Font family
-  - Font size (12-24pt)
-  - Bold/regular weight
-- **Information Settings**:
-  - Font family (independent if same font disabled)
-  - Font size (10-20pt)
-  - Bold/regular weight
-  - Color: Dark Gray or Black
-
-#### Updates (New in 1.4.0)
+#### Updates (new in 1.4.0)
 - **Check for updates**: asks GitHub for the latest release, and offers **Install**, **Skip this version** (the weekly check then stays quiet about it) or **Later**.
 - **Automatic update check (weekly)**: enabled by default. When you open OPDS Plus and the last completed check is at least a week old, it checks for a new release if the device is already online and tells you once with a short notice. It never installs anything by itself.
 - **Roll back to previous version**: available after an update. Puts the previous version back and keeps the newer one, so you can switch again.
@@ -273,11 +265,8 @@ This is not a limit on KOReader's total RAM use.
 - **About OPDS Plus**, at the bottom of **Settings**, shows when the last check was made.
 - What a check sends: an update check is a request to `api.github.com` for the latest release of this repository, with the plugin version in the `User-Agent`. GitHub sees your IP address, as with any request. Nothing else is sent, and OPDS Plus has no server of its own. See [SECURITY.md](SECURITY.md).
 
-#### Downloads (New in 1.3.0)
-- **Save Description with Downloads**:
-  - Enabled (default): the description a catalog gives for a book is saved with the downloaded file, so it shows in KOReader's **Book information**. A description the book already has, or one you edited yourself, is never replaced.
-  - KOReader marks a description saved this way with its pencil icon, like any customized property. To remove it from a book, long-press the description in **Book information** and tap **Reset custom**.
-  - Disabled: downloaded books are left as the server delivers them.
+#### Developer
+- **Debug mode**: more detailed OPDS Plus logging, for bug reports.
 
 ### Sync Actions & Settings (New in 1.2.0)
 
@@ -304,7 +293,7 @@ This is not a limit on KOReader's total RAM use.
 
 ### Adding Your Own Catalogs
 
-1. Open **OPDS Plus Catalog → Browse Catalogs**
+1. Open **OPDS Plus Catalog → Browse catalogs**
 2. Tap the menu at the top left of the list of catalogs and select **Add catalog**
 3. Enter:
    - Catalog name

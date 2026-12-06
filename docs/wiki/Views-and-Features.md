@@ -1,6 +1,8 @@
 # Views and Features
 
-Settings are under **OPDS Plus Catalog → Settings** and are kept between sessions.
+Settings are under **OPDS Plus Catalog → Settings** and are kept between sessions. They are grouped into
+**Catalogs**, **Appearance**, **Covers** and **Downloads**, then **Updates**, **Developer** and **About**. An entry
+with a value shows it (for example **Cache size: 64 MB**), and the menu stays open while you change it.
 
 ## List View and Grid View
 
@@ -8,20 +10,21 @@ Settings are under **OPDS Plus Catalog → Settings** and are kept between sessi
 | :---: | :---: |
 | ![List View](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/list_view.png) | ![Grid View](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/grid_view.png) |
 
-- **List View** shows each book's cover next to its title, authors and series. **Cover Size** (under **List View
-  Settings**) has presets from Compact (8% of the screen height) to Extra Large (20%), or a custom size from 5% to
-  25%.
-- **Grid View** shows covers in 2 to 4 columns. **Grid Layout** has Compact (4 columns), Balanced (3) and Spacious
-  (2); **Grid Borders** sets no borders, a hash grid or individual tiles, with their thickness and colour.
+- **List View** shows each book's cover next to its title, authors and series. **Cover size** (under
+  **Appearance → List view**) has presets from Compact (8% of the screen height) to Extra Large (20%), or a custom
+  size from 5% to 25%.
+- **Grid View** shows covers in 2 to 4 columns. Under **Appearance → Grid view**, **Layout** has Compact
+  (4 columns), Balanced (3) and Spacious (2); **Borders** sets no borders, a hash grid or individual tiles, with
+  their thickness and colour.
 - Switch between them with the menu at the top left of a catalog page (**Switch to Grid View** / **Switch to List
-  View**), or set the default under **Settings → Display Mode**.
+  View**), or set the default under **Settings → Appearance → Display mode**.
 
 ![The menu of a catalog page](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/view_toggle_menu.png)
 
 ## Fonts and text
 
-**Font & Text** sets the font, size and weight of titles and of the details under them, separately or with one
-font for both, and the colour of the details.
+**Appearance → Fonts & text** sets the font, size and weight of titles and of the details under them, separately or
+with one font for both, and the colour of the details.
 
 ## Book details and downloads
 
@@ -36,7 +39,7 @@ its name and number match the series field. Rating/tags and the story text remai
 prose, later in the description, or with different metadata is kept. The same text is used in download
 information and when saving a new description. Existing downloaded-book descriptions are not rewritten.
 
-- **Save Description with Downloads** (on by default) saves the catalog's description with the file, so it
+- **Downloads → Save description with downloads** (on by default) saves the catalog's description with the file, so it
   shows in KOReader's **Book information**. A description the book already has, or one you edited, is never
   replaced. To remove a saved one, long-press it in **Book information** and tap **Reset custom**.
 - **Use server filenames** (in a catalog's **Edit** dialog) keeps the server's file name instead of
@@ -44,19 +47,20 @@ information and when saving a new description. Existing downloaded-book descript
 
 ## Covers
 
-Under **Cover Settings**:
+Under **Covers**:
 
-- **Prefer Large Covers**: use higher-quality covers when the catalog has them, instead of faster thumbnails.
-- **Enable Cover Cache**: keep downloaded covers on the device. **Advanced** sets the cache size and how long
-  covers are kept, and clears the cache.
-- **Parallel Cover Downloads** (on by default): download several covers at once in the background. Turn it off if
+- **Prefer large covers**: use higher-quality covers when the catalog has them, instead of faster thumbnails.
+- **Parallel cover downloads** (on by default): download several covers at once in the background. Turn it off if
   covers stop loading or the device runs low on memory.
-- **Prefetch Neighboring Covers** (off by default): once the visible covers are ready and
+- **Prefetch neighboring covers** (off by default): once the visible covers are ready and
   input is idle, cache covers for one neighboring display page, following the last navigation direction
   (initially forward). Requires caching and parallel downloads. It shares the two-worker limit, does not decode
   or paint speculative covers, and never fetches a catalog page just to discover more cover links.
-- **Thumbnails on Navigation Entries** (on by default): show thumbnails for entries such as a series or an
-  author, when the server provides them.
+- **Cover cache**: **Enable cover cache** keeps downloaded covers on the device; **Cache size** and **Cache TTL**
+  set how much is kept and for how long, and **Clear cover cache** empties it.
+
+**Appearance → Thumbnails on navigation entries** (on by default) shows thumbnails for entries such as a series or
+an author, when the server provides them.
 
 Warming stops when the page, view or catalog changes, a dialog covers the browser, or the browser closes.
 Disabling prefetch, caching or parallel downloads also cancels it. Devices that cannot start background
@@ -72,8 +76,8 @@ Replacing the listing or closing its browser releases unused images. This does n
 - **Add catalog** is in the menu at the top left of the list of catalogs. Inside a catalog, the same menu's
   **Add catalog** saves the page you are on as a catalog of its own.
 - Long-press a catalog to edit, delete or sync it.
-- **Default Catalog** opens your favourite catalog straight away when you browse catalogs. Press Back for the
-  list.
+- **Settings → Catalogs → Default catalog** opens your favourite catalog straight away when you browse
+  catalogs. Press Back for the list.
 - **Search** and **facets** (filters such as genre, with their counts) are in the menu at the top left when the
   catalog offers them.
 

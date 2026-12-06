@@ -464,6 +464,68 @@ describe("KOReader contract", function()
 		end)
 	end)
 
+	describe("the touch menu that shows the settings", function()
+		local touchmenu = read(KOREADER .. "/frontend/ui/widget/touchmenu.lua")
+			:gsub("%-%-%[(=*)%[.-%]%1%]", ""):gsub("%-%-[^\n]*", "")
+
+		local function settings_items()
+			local stubs = require("support.ui").new().stubs
+			stubs["ui.dialogs.update_dialog"] = {}
+			local SettingsMenu = helper.load("config.settings_menu", stubs)
+			local plugin = {
+				settings = {},
+				servers = { { title = "Example catalog" } },
+				getSetting = function(self, key)
+					return self.settings[key]
+				end,
+				getCurrentPresetName = function()
+					return "Regular"
+				end,
+				getCoverHeightRatio = function()
+					return 0.1
+				end,
+			}
+			local items = {}
+			local function walk(list)
+				for _, item in ipairs(list) do
+					items[#items + 1] = item
+					local sub = item.sub_item_table_func and item.sub_item_table_func() or item.sub_item_table
+					if sub then
+						walk(sub)
+					end
+				end
+			end
+			walk(SettingsMenu.create(plugin))
+			helper.reset()
+			return items
+		end
+
+		it("still reads every item field the settings menu sets", function()
+			local fields, missing = {}, {}
+			for _, item in ipairs(settings_items()) do
+				for field in pairs(item) do
+					fields[field] = true
+				end
+			end
+			for field in pairs(fields) do
+				if not touchmenu:find("%." .. field .. "%f[^%w_]") then
+					missing[#missing + 1] = field
+				end
+			end
+			table.sort(missing)
+			assert.same({}, missing)
+			for _, field in ipairs({ "keep_menu_open", "checked_func", "radio", "text_func", "enabled_func" }) do
+				assert.is_true(fields[field], field .. " is no longer used: the check proves less than it claims")
+			end
+		end)
+
+		it("hands an item's callback the menu, which can repaint its items", function()
+			assert.truthy(touchmenu:find("callback%(self%)"))
+			assert.truthy(touchmenu:find("function TouchMenu:updateItems%("))
+			assert.truthy(touchmenu:find("elseif not item%.keep_menu_open then%s+self:closeMenu%(%)"))
+		end)
+	end)
+
 	describe("the book types KOReader registers", function()
 		-- mimetype -> set of extensions, from every addProvider("ext", "mimetype", ...) of the document providers
 		local function registrations()

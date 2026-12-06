@@ -36,7 +36,7 @@ leaves it alone unless you allow it (see [Updating](Updating)); use `git pull` i
 
 ## First steps
 
-1. Open **OPDS Plus Catalog → Browse Catalogs**. Six public catalogs are already there: Project Gutenberg,
+1. Open **OPDS Plus Catalog → Browse catalogs**. Six public catalogs are already there: Project Gutenberg,
    Standard Ebooks, ManyBooks, Internet Archive, textos.info (Spanish) and Gallica (French).
 2. To add your own server, tap the menu at the top left of the list of catalogs and tap **Add catalog**. Enter
    a name, the catalog's OPDS address and, if the server needs it, a username and password.
