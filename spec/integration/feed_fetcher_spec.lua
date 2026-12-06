@@ -720,6 +720,19 @@ describe("FeedFetcher", function()
 
 				assert.is_true(require("logger").logged("dbg", "Failed to fetch catalog"))
 			end)
+
+			it("gives the status code with the message, so a refusal can be told from a failure", function()
+				route(URL, { code = 403, headers = {} })
+				local state = FeedFetcher.newRequestState(false)
+
+				assert.is_nil(FeedFetcher.fetchFeed(URL, false, nil, nil, nil, state))
+				assert.equals(403, state.errors[1].http_status)
+
+				route(URL .. "/down", { error = "timeout" })
+				state = FeedFetcher.newRequestState(false)
+				FeedFetcher.fetchFeed(URL .. "/down", false, nil, nil, nil, state)
+				assert.is_nil(state.errors[1].http_status)
+			end)
 		end)
 
 		describe("redirects", function()

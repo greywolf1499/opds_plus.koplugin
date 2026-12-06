@@ -370,6 +370,19 @@ describe("the browser with saved copies of catalog pages", function()
 			browser:appendCatalog(URL .. "/search?q=dune&page=2")
 			assert.is_nil(loads[2].context.feed_cache)
 		end)
+
+		it("does not save the next page of search results it fetches to fill the screen", function()
+			browser.root_catalog_url = URL
+
+			browser:updateCatalog(URL .. "/search?q=dune", false, { title = "Search results", search = true })
+			local first = page(book("A"))
+			first.items.hrefs = { next = URL .. "/search?q=dune&page=2" }
+			deliver(loads[1], first)
+
+			assert.equals(2, #loads)
+			assert.equals(URL .. "/search?q=dune&page=2", loads[2].url)
+			assert.is_nil(loads[2].context.feed_cache)
+		end)
 	end)
 
 	describe("forgetting saved copies", function()

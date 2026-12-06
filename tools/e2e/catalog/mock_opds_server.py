@@ -8,6 +8,9 @@ Endpoints (GET and HEAD):
                           ?page=N &size=S (entries/page) &total=T &sc=K (every K-th entry has <content type="text"/>)
                           &delay=SECONDS
   /opds/nav               navigation feed whose entries carry thumbnails (for #24)
+  /opds/searchable        navigation feed with an OpenSearch description (/opds/opensearch.xml) whose template is
+                          /opds/search?q={searchTerms}: books 1-30 whose title ("Book 0012") has the terms in it.
+                          Requests to the three are counted in GET /__cond under their path
   /opds/series            books as Calibre-Web, Calibre-Web-Automated and Grimmory describe their series and
                           authors, plus a Gutenberg style single author and a bare entry (for #70)
   /opds/pdflinks          books whose PDF is linked the way Calibre's content server, Calibre-Web, Komga and arXiv
@@ -59,6 +62,8 @@ ATOM_NS = ('xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org
 NAV = "application/atom+xml;profile=opds-catalog;kind=navigation"
 ACQ = "application/atom+xml;profile=opds-catalog;kind=acquisition"
 CF_ID, CF_SECRET = "test-id", "test-secret"
+# Books the Atom search (/opds/search) looks through
+SEARCH_TOTAL = 30
 
 LOG_LOCK = threading.Lock()
 LOG_PATH = None
@@ -176,6 +181,26 @@ def nav_feed():
     entries = [nav_entry(f"Category {i}", f"/opds/paged?page=1&size=20&total=40", content=f"Category {i}",
                          thumb=f"/thumb/{i}.png") for i in range(1, 7)]
     return feed("Navigation with thumbnails", "/opds/nav", NAV, entries)
+
+
+def searchable_feed():
+    links = '  <link rel="search" type="application/opensearchdescription+xml" href="/opds/opensearch.xml"/>\n'
+    entries = [nav_entry("Paged 250 (50 per page)", "/opds/paged?page=1&size=50&total=250")]
+    return feed("Searchable Mock", "/opds/searchable", NAV, entries, links)
+
+
+def opensearch_description():
+    return ('<?xml version="1.0" encoding="utf-8"?>\n'
+            '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">\n'
+            "  <ShortName>Mock</ShortName>\n  <Description>Search the mock catalog</Description>\n"
+            f'  <Url type="{ACQ}" template="/opds/search?q={{searchTerms}}"/>\n'
+            "</OpenSearchDescription>\n")
+
+
+def search_feed(q):
+    query = q.get("q", [""])[0].lower()
+    found = [n for n in range(1, SEARCH_TOTAL + 1) if query and query in f"book {n:04d}"]
+    return feed("Search results", "/opds/search", ACQ, [book_entry(n) for n in found])
 
 
 def echo_feed(headers):
@@ -613,6 +638,15 @@ class Handler(BaseHTTPRequestHandler):
             return 200, ACQ, paged_feed(q).encode()
         if url_path == "/opds/nav":
             return 200, NAV, nav_feed().encode()
+        if url_path in ("/opds/searchable", "/opds/opensearch.xml", "/opds/search"):
+            with COND_LOCK:
+                COND[url_path] = COND.get(url_path, 0) + 1
+        if url_path == "/opds/searchable":
+            return 200, NAV, searchable_feed().encode()
+        if url_path == "/opds/opensearch.xml":
+            return 200, "application/opensearchdescription+xml", opensearch_description().encode()
+        if url_path == "/opds/search":
+            return 200, ACQ, search_feed(q).encode()
         if url_path == "/opds/echo":
             return 200, ACQ, echo_feed(hdr).encode()
         sync_kinds = {"/opds/sync": "sync", "/opds/sync_mixed": "mixed", "/opds/gut_root": "gut_root",

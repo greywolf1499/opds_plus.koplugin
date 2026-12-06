@@ -37,6 +37,7 @@ local HttpClient = require("services.http_client")
 local CatalogLoader = require("services.catalog_loader")
 local CoverLoader = require("services.cover_loader")
 local FeedCopies = require("ui.feed_copies")
+local SearchAll = require("ui.search_all")
 
 -- Import the catalog manager
 local CatalogManager = require("core.catalog_manager")
@@ -88,6 +89,7 @@ function OPDSBrowser:init()
     FeedCopies.stop(self)
     self.selection = nil
     self.offline_copy = nil
+    self._federated = nil
     -- Every browser shares the same live list of catalogs, which holds their custom HTTP headers
     HttpClient.setCatalogs(self.servers)
     self.item_table = self:genItemTableFromRoot()
@@ -383,8 +385,8 @@ function OPDSBrowser:updateCatalog(item_url, paths_updated, options)
         if options.root then self:setRootCatalog(options.root) end
         self.catalog_title = options.title or self.catalog_title
         self.offline_copy = FeedCopies.isOffline(mode, packet) or nil
-        if NavigationHandler.applyCatalog(packet.items, packet.facets, packet.search, item_url, self, paths_updated) then
-            if options.search and not paths_updated then self.paths[#self.paths].search = true end
+        if NavigationHandler.applyCatalog(packet.items, packet.facets, packet.search, item_url, self, paths_updated,
+                options.search and { search = true } or nil) then
             if mode == "saved" then FeedCopies.watch(self, item_url, context, packet.items, options.refresh) end
         end
     end)
@@ -472,6 +474,10 @@ function OPDSBrowser:onMenuSelect(item)
         local book_info_dialog = BookInfoDialog.build(self, item)
         UIManager:show(book_info_dialog)
     else                         -- catalog or Search item
+        if item.kind == "federated" and self._federated then
+            SearchAll.open(self, item)
+            return true
+        end
         if atRoot(self) and item.kind == "downloads" then
             if #self.downloads > 0 then
                 self:showDownloadList()
@@ -489,12 +495,18 @@ end
 
 --- The context to load a catalog's pages with: its credentials, sent only to its own server, and its
 -- saved copies
-local function rootContext(browser, root)
-    local context = BrowserContext.fromBrowser(browser)
+-- @param root table Root list entry of the catalog (CatalogUtils.buildRootEntry)
+function OPDSBrowser:rootContext(root)
+    local context = BrowserContext.fromBrowser(self)
     context.username, context.password = root.username, root.password
     context.basic_auth_origin = RequestHeaders.originKey(root.url) or false
-    context.feed_cache = BrowserContext.feedCache(browser.settings, root)
+    context.feed_cache = BrowserContext.feedCache(self.settings, root)
     return context
+end
+
+--- Ask for terms and search all the catalogs at once
+function OPDSBrowser:searchAllCatalogs()
+    SearchAll.ask(self)
 end
 
 --- Open a pinned feed of the root list, as a page of its catalog
@@ -511,7 +523,7 @@ function OPDSBrowser:openPin(item)
     end
     local root = CatalogUtils.buildRootEntry(parent)
     self:updateCatalog(pin.url, false, {
-        context = rootContext(self, root),
+        context = self:rootContext(root),
         title = pin.title,
         root = root,
     })
@@ -555,7 +567,7 @@ function OPDSBrowser:openCatalog(item)
     self:cancelCatalogLoad()
     local generation = self._catalog_generation
     local root = #self.paths == 0
-    local context = root and rootContext(self, item) or BrowserContext.fromBrowser(self)
+    local context = root and self:rootContext(item) or BrowserContext.fromBrowser(self)
     if item.searchable then
         NetworkMgr:runWhenConnected(function()
             if self._catalog_generation ~= generation then return end
@@ -669,7 +681,10 @@ function OPDSBrowser:onReturn()
         return true
     end
     local path = self.paths[#self.paths - 1]
-    if path then
+    if path and path.federated and self._federated then
+        -- The list of results of Search all catalogs is kept in memory
+        SearchAll.show(self, self._federated, self._federated.focus)
+    elseif path then
         local paths = {}
         for index = 1, #self.paths - 1 do paths[index] = self.paths[index] end
         self:updateCatalog(path.url, true, { paths = paths, title = path.title, search = path.search })

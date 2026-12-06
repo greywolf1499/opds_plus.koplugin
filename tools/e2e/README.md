@@ -240,6 +240,23 @@ saved in the settings and **Settings → Catalogs → Pinned feeds**. Deleting t
 **Catalog removed**: a tap unpins one, the long-press **Unpin** the other. Shots: `pins_dialog`, `pins_root`,
 `pins_actions` and `pins_removed`.
 
+### Search all catalogs
+
+```bash
+tools/e2e/catalog/run.sh federated
+```
+
+`federated` replaces the catalogs with seven for the duration: one whose start page offers an OpenSearch
+description (`/opds/searchable`), the OPDS 2 catalog, one whose address has `%s` in it, one without a search,
+one that refuses access (403), one that fails (500), and one left out of Search all catalogs. **Search all
+catalogs…** in the menu of the catalog list asks for the terms ("Searches 6 catalogs.") and lists one entry per
+catalog with what it found: `Atom OSD 10`, `Address search 10`, `OPDS 2 0`, `no search`, `sign-in failed` and
+`failed`, in that order. The search found on a start page is kept with its catalog (`search_template`, or
+`false` for none). Tapping an entry opens the catalog's results with its address as the root, and Back comes to
+the list, then to the catalogs. Entries with nothing to open say why. A second search reads no start page or
+OpenSearch description again (counted in `GET /__cond`), and a catalog with more than 50 results is read again
+in full when tapped (60 books). Shot: `federated_results`.
+
 ### Authentication discovery
 
 ```bash

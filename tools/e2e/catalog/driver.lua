@@ -6687,6 +6687,192 @@ local function pins_steps()
     return steps
 end
 
+-- Search all catalogs: one entry per catalog with what it found, each opened with its catalog's login; the
+-- search found on a start page is kept with the catalog, so the next search goes straight to it.
+local function federated_steps()
+    local c = checker("federated")
+    local p, b, saved_servers, servers
+
+    local function cond(action)
+        local http = require("socket.http")
+        http.TIMEOUT = 5
+        local body = http.request(BASE .. "/__cond" .. (action and ("/" .. action) or ""))
+        return require("rapidjson").decode(body or "{}") or {}
+    end
+
+    local function top()
+        local stack = UIManager._window_stack
+        return stack[#stack] and stack[#stack].widget
+    end
+
+    local function window_titled(title)
+        for i = #UIManager._window_stack, 1, -1 do
+            local widget = UIManager._window_stack[i].widget
+            if type(widget) == "table" and widget.title == title then return widget end
+        end
+    end
+
+    local function listing()
+        local lines = {}
+        for _, item in ipairs(b.item_table) do
+            lines[#lines + 1] = tostring(item.text) .. "=" .. tostring(item.mandatory)
+        end
+        return table.concat(lines, ";")
+    end
+
+    local function books()
+        local n = 0
+        for _, item in ipairs(b.item_table) do
+            if item.acquisitions and #item.acquisitions > 0 then n = n + 1 end
+        end
+        return n
+    end
+
+    local function loaded(title)
+        return function()
+            return not b._catalog_job and b.catalog_title == title and #b.item_table > 0
+        end
+    end
+
+    -- Type the terms in the dialog and press Search
+    local function search(terms)
+        local dialog = window_titled("Search all catalogs")
+        if not dialog then return false end
+        dialog:setInputText(terms)
+        return press_button(dialog, "Search", true) == true
+    end
+
+    return {
+        function()
+            current = "federated"
+            p = plugin()
+            close_window_with_text("Documents will be rendered")
+            close_browser(p)
+            require("services.feed_cache").clear()
+            require("core.feed_fetcher").clearCache()
+            cond("reset")
+            saved_servers = {}
+            for index = #p.servers, 1, -1 do
+                table.insert(saved_servers, 1, table.remove(p.servers, index))
+            end
+            servers = {
+                { title = "Atom OSD", url = BASE .. "/opds/searchable" },
+                { title = "OPDS 2", url = BASE .. "/opds2/home" },
+                { title = "Address search", url = BASE .. "/opds/search?q=%s" },
+                { title = "No search", url = BASE .. "/opds/nav" },
+                { title = "Locked", url = BASE .. "/cf/feed" },
+                { title = "Broken", url = BASE .. "/opds/paged?fail=1" },
+                { title = "Left out", url = BASE .. "/opds/searchable", federated_search = false },
+            }
+            for _, server in ipairs(servers) do table.insert(p.servers, server) end
+            b = open_browser()
+            -- From the menu of the catalog list (a startup notice may be shown above it)
+            b.onLeftButtonTap()
+            local pressed = false
+            for i = #UIManager._window_stack, 1, -1 do
+                if press_button(UIManager._window_stack[i].widget, "Search all catalogs…") then
+                    pressed = true
+                    break
+                end
+            end
+            c.check("menu.pressed", pressed)
+            local dialog = window_titled("Search all catalogs")
+            c.check("dialog.shown", dialog ~= nil, top() and top().title)
+            c.check("dialog.count", dialog and dialog.description == "Searches 6 catalogs.",
+                dialog and dialog.description)
+            c.check("search.pressed", search("book 001"))
+        end,
+        function(advance)
+            wait_for(loaded("Search: book 001"), 60, function(ok)
+                c.check("list.shown", ok, b.catalog_title)
+                c.check("list.entries", listing() == "Atom OSD=10;Address search=10;OPDS 2=0;No search=no search;"
+                    .. "Locked=sign-in failed;Broken=failed", listing())
+                c.check("list.path", #b.paths == 1 and b.paths[1].federated == true, #b.paths)
+                local hits = cond()
+                c.check("discovery.read", hits["/opds/searchable"] == 1 and hits["/opds/opensearch.xml"] == 1
+                    and hits["/opds/search"] == 2, require("rapidjson").encode(hits))
+                -- What each start page offers is kept with its catalog
+                c.check("remember.found", servers[1].search_template == BASE .. "/opds/search?q=%s"
+                    and tonumber(servers[1].search_checked) ~= nil, tostring(servers[1].search_template))
+                c.check("remember.none", servers[4].search_template == false, tostring(servers[4].search_template))
+                c.check("remember.not_failed", servers[5].search_template == nil
+                    and servers[6].search_template == nil)
+                c.check("remember.own_address", servers[3].search_template == nil)
+                c.check("left_out.untouched", servers[7].search_template == nil)
+                UIManager:scheduleIn(1, function()
+                    shot("federated_results")
+                    -- A catalog's results open as a page of that catalog
+                    b:onMenuSelect(b.item_table[1])
+                    advance()
+                end)
+            end)
+            return "async"
+        end,
+        function(advance)
+            wait_for(loaded("Atom OSD: search results"), 30, function(ok)
+                c.check("open.shown", ok, b.catalog_title)
+                c.check("open.books", books() == 10, books())
+                c.check("open.catalog", b.root_catalog_url == servers[1].url
+                    and b.root_catalog_title == "Atom OSD", tostring(b.root_catalog_title))
+                c.check("open.path", #b.paths == 2 and b.paths[2].search == true, #b.paths)
+                -- Back comes to the list, on the entry opened
+                b:onReturn()
+                c.check("back.list", b.catalog_title == "Search: book 001" and #b.paths == 1, b.catalog_title)
+                c.check("back.entries", listing():find("^Atom OSD=10;") ~= nil, listing())
+                -- An entry with nothing to open says why
+                b:onMenuSelect(b.item_table[4])
+                c.check("no_search.explained", window_has_text("No search has no search."))
+                close_window_with_text("No search has no search.")
+                b:onMenuSelect(b.item_table[3])
+                c.check("empty.explained", window_has_text("OPDS 2 found nothing for “book 001”."))
+                close_window_with_text("found nothing for")
+                -- Back again: the list of catalogs
+                b:onReturn()
+                c.check("back.root", #b.paths == 0 and b._federated == nil and find_item(b, "Atom OSD") ~= nil,
+                    #b.paths)
+                -- Search again: the search kept is used, the start page is not read again
+                cond("reset")
+                b:searchAllCatalogs()
+                c.check("again.pressed", search("book 2-"))
+                advance()
+            end)
+            return "async"
+        end,
+        function(advance)
+            wait_for(loaded("Search: book 2-"), 60, function(ok)
+                c.check("again.shown", ok, b.catalog_title)
+                c.check("again.entries", listing() == "OPDS 2=50+;Atom OSD=0;Address search=0;No search=no search;"
+                    .. "Locked=sign-in failed;Broken=failed", listing())
+                local hits = cond()
+                c.check("again.no_discovery", hits["/opds/searchable"] == nil and hits["/opds/opensearch.xml"] == nil
+                    and hits["/opds/search"] == 2, require("rapidjson").encode(hits))
+                -- More than the list keeps: the catalog's search is read again, with all its pages
+                b:onMenuSelect(b.item_table[1])
+                advance()
+            end)
+            return "async"
+        end,
+        function(advance)
+            wait_for(loaded("OPDS 2: search results"), 30, function(ok)
+                c.check("more.shown", ok, b.catalog_title)
+                c.check("more.books", books() == 60, books())
+                c.check("more.catalog", b.root_catalog_title == "OPDS 2", tostring(b.root_catalog_title))
+                b:onReturn()
+                c.check("more.back", b.catalog_title == "Search: book 2-" and #b.paths == 1, b.catalog_title)
+                advance()
+            end)
+            return "async"
+        end,
+        function()
+            close_browser(p)
+            for index = #p.servers, 1, -1 do table.remove(p.servers, index) end
+            for _, server in ipairs(saved_servers) do table.insert(p.servers, server) end
+            cond("reset")
+            c.finish()
+        end,
+    }
+end
+
 local EXTRA = {
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },
@@ -6725,6 +6911,7 @@ local EXTRA = {
     { name = "badges", steps = badges_steps },
     { name = "batch", steps = batch_steps },
     { name = "pins", steps = pins_steps },
+    { name = "federated", steps = federated_steps },
     { name = "delsettings", steps = delsettings_steps },
     { name = "parandroid", steps = parandroid_steps },
 }

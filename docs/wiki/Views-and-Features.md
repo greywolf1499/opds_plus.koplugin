@@ -153,7 +153,7 @@ Replacing the listing or closing its browser releases unused images. This does n
 - **Settings → Catalogs → Default catalog** opens your favourite catalog straight away when you browse
   catalogs. Press Back for the list.
 - **Search** and **facets** (filters such as genre, with their counts) are in the menu at the top left when the
-  catalog offers them.
+  catalog offers them. To search every catalog at once, see [Search all catalogs](#search-all-catalogs).
 
 Catalog requests, parsing and mapping run in the background. Tap or press a key while
 **Loading catalog...** is shown to cancel without replacing the current listing or changing its page or
@@ -185,6 +185,32 @@ to reach them in one tap:
 - Search results can't be pinned, as the search would be repeated with the same words each time.
 - An OPDS 2.0 shelf (a group of books in a Komga or other OPDS 2.0 feed) is pinned by its place in the feed.
   If the server later lists its shelves in another order, the pin may open a different shelf.
+
+### Search all catalogs
+
+**Search all catalogs…** is the first entry of the menu at the top left of the list of catalogs. Enter what you
+are looking for, such as an author or a title, and tap **Search**. OPDS Plus searches the catalogs one after the
+other, each with its own username, password and custom headers, and then lists one entry per catalog:
+
+| Shown | Meaning |
+| --- | --- |
+| a number | the books found. **50+**: more than 50, or more pages; tapping it reads the catalog's search again in full |
+| **0** | the catalog found nothing |
+| **no search** | the catalog offers no search |
+| **sign-in failed** | the server refused the catalog's login |
+| **failed** | the server did not answer, or sent something OPDS Plus can't read |
+
+Catalogs that found books come first, in the order of the list of catalogs. Tap one for its results: they work like
+any page of that catalog, with book details, downloads and more pages. Back returns to the list, Back again to
+the catalogs, and the menu at the top left of the list searches again with other words. Tap an entry without
+results to see why. Tap the message on screen to stop searching; nothing is shown then.
+
+- A catalog's search is the one its start page offers (an OpenSearch description, or an OPDS 2.0 link with
+  `{?query}`). OPDS Plus remembers it with the catalog for a week, or until it fails, so later searches don't read
+  the start page first. A catalog whose address has `%s` in it is searched at that address.
+- **Settings → Catalogs → Search all catalogs** lists the catalogs with a checkbox each: untick one to leave it
+  out. All are searched by default.
+- Search terms and results are kept in memory only, never saved or kept as offline copies.
 
 ### Browsing offline
 

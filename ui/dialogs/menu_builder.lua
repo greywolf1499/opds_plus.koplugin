@@ -72,6 +72,15 @@ function OPDSMenuBuilder.buildOPDSMenu(browser)
 	dialog = ButtonDialog:new {
 		buttons = {
 			{ {
+				text = Constants.ICONS.SEARCH .. " " .. _("Search all catalogs…"),
+				callback = function()
+					UIManager:close(dialog)
+					browser:searchAllCatalogs()
+				end,
+				align = "left",
+			} },
+			{},
+			{ {
 				text = _("Add catalog"),
 				callback = function()
 					UIManager:close(dialog)
