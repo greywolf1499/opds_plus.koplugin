@@ -6,7 +6,6 @@ local AtomMapper = require("core.mappers.atom")
 local Opds2Mapper = require("core.mappers.opds2")
 local OPDSParser = require("core.parser")
 local BrowserContext = require("core.browser_context")
-local CatalogUtils = require("utils.catalog_utils")
 local _ = require("gettext")
 
 local NavigationHandler = {}
@@ -65,14 +64,6 @@ function NavigationHandler.updateCatalog(item_url, browser, paths_updated)
 end
 
 function NavigationHandler.applyCatalog(menu_table, facets, search, item_url, browser, paths_updated)
-	-- Count how many have covers
-	local cover_count = 0
-	for __, item in ipairs(menu_table) do
-		if item.cover_url then
-			cover_count = cover_count + 1
-		end
-	end
-
 	if #menu_table > 0 or facets or search then
 		browser.facet_groups = facets
 		browser.search_url = search
@@ -92,15 +83,10 @@ function NavigationHandler.applyCatalog(menu_table, facets, search, item_url, br
 				browser:showFacetMenu()
 			end
 		else
-			-- No facets - use catalog menu for view toggle, batch downloads and add catalog
-			local has_menu = cover_count > 0 or CatalogUtils.hasBooks(menu_table)
-			browser.title_bar_left_icon = has_menu and Constants.ICONS.MENU or Constants.ICONS.PLUS
+			-- No facets - the catalog menu: view toggle, batch downloads, add catalog and pin this feed
+			browser.title_bar_left_icon = Constants.ICONS.MENU
 			browser.onLeftButtonTap = function()
-				if has_menu then
-					browser:showCatalogMenu()
-				else
-					browser:addSubCatalog(item_url)
-				end
+				browser:showCatalogMenu()
 			end
 		end
 

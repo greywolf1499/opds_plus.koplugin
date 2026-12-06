@@ -5,6 +5,8 @@ local T = require("ffi/util").template
 local CatalogManager = require("core.catalog_manager")
 local Constants = require("models.constants")
 local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
+local PinDialog = require("ui.dialogs.pin_dialog")
+local PinManager = require("core.pin_manager")
 local UpdateDialog = require("ui.dialogs.update_dialog")
 local Version = require("opds_plus_version")
 
@@ -170,6 +172,53 @@ local function offlineCopiesItem(plugin)
 	}
 end
 
+-- Feeds pinned to the catalog list (see core/pin_manager.lua): tap one to rename, move or unpin it.
+-- The list is filled in place, so the open submenu shows a change at once.
+local function pinnedFeedsItem(plugin)
+	local list = {}
+	local fill
+	local function changed(touchmenu_instance)
+		plugin.opds_settings:flush()
+		if plugin.opds_browser and plugin.opds_browser.refreshRoot then
+			plugin.opds_browser:refreshRoot(-1)
+		end
+		fill()
+		if touchmenu_instance then
+			touchmenu_instance:updateItems()
+		end
+	end
+	fill = function()
+		for index = #list, 1, -1 do
+			list[index] = nil
+		end
+		local pins = plugin.pinned_feeds or {}
+		if #pins == 0 then
+			list[1] = {
+				text = _("No pinned feeds. Long-press a feed in a catalog to pin it."),
+				enabled = false,
+			}
+			return list
+		end
+		for index, pin in ipairs(pins) do
+			local parent = PinManager.parentOf(plugin.servers, pin)
+			list[index] = {
+				text = T(_("%1 (%2)"), pin.title, parent and parent.title or _("catalog removed")),
+				keep_menu_open = true,
+				callback = function(touchmenu_instance)
+					PinDialog.showActions(pins, pin, function()
+						changed(touchmenu_instance)
+					end)
+				end,
+			}
+		end
+		return list
+	end
+	return {
+		text = _("Pinned feeds"),
+		sub_item_table_func = fill,
+	}
+end
+
 local function catalogsGroup(plugin)
 	return {
 		text = _("Catalogs"),
@@ -183,6 +232,7 @@ local function catalogsGroup(plugin)
 					return buildDefaultCatalogItems(plugin)
 				end,
 			},
+			pinnedFeedsItem(plugin),
 			offlineCopiesItem(plugin),
 		},
 	}

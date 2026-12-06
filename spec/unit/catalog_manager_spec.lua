@@ -51,7 +51,68 @@ describe("CatalogManager", function()
 				return "<" .. text .. ">"
 			end)
 
-			assert.same({ { text = "<Downloads>", mandatory = 3 } }, menu)
+			assert.same({ { text = "<Downloads>", mandatory = 3, kind = "downloads" } }, menu)
+		end)
+
+		it("numbers the catalog entries by their place in the list of catalogs", function()
+			local menu = CatalogManager.genItemTableFromRoot({
+				{ title = "First", url = "http://one.example" },
+				{ title = "Second", url = "http://two.example" },
+			}, {}, identity)
+
+			assert.same({ "downloads", "catalog", "catalog" }, pluck(menu, "kind"))
+			assert.same({ 1, 2 }, pluck(menu, "server_idx"))
+		end)
+
+		describe("with pinned feeds", function()
+			local Constants = require("models.constants")
+			local servers, pins
+
+			before_each(function()
+				servers = {
+					{ title = "Library", url = "http://library.example/opds" },
+					{ title = "Comics", url = "http://comics.example/opds" },
+				}
+				pins = {
+					{ title = "On deck", url = "http://comics.example/opds/deck", catalog = servers[2].url,
+						catalog_title = "Comics" },
+					{ title = "Gone", url = "http://old.example/opds/new", catalog = "http://old.example/opds" },
+				}
+			end)
+
+			it("lists the pins between Downloads and the catalogs", function()
+				local menu = CatalogManager.genItemTableFromRoot(servers, {}, identity, pins)
+
+				assert.same({ "downloads", "pin", "pin", "catalog", "catalog" }, pluck(menu, "kind"))
+				assert.same({ 1, 2 }, pluck(menu, "pin_idx"))
+				assert.same({ 1, 2 }, pluck(menu, "server_idx"))
+				assert.equals("Library", menu[4].text)
+			end)
+
+			it("shows a pin with its icon, its address and the name of its catalog", function()
+				local entry = CatalogManager.genItemTableFromRoot(servers, {}, identity, pins)[2]
+
+				assert.equals(Constants.ICONS.PIN .. " On deck", entry.text)
+				assert.equals("Comics", entry.mandatory)
+				assert.equals("http://comics.example/opds/deck", entry.url)
+				assert.is_nil(entry.broken)
+			end)
+
+			it("marks a pin whose catalog was removed", function()
+				local entry = CatalogManager.genItemTableFromRoot(servers, {}, identity, pins)[3]
+
+				assert.is_true(entry.broken)
+				assert.equals("Catalog removed", entry.mandatory)
+			end)
+
+			it("keeps no credentials on a pin entry: they are read from its catalog when it opens", function()
+				servers[2].username, servers[2].password = "me", "secret"
+
+				local entry = CatalogManager.genItemTableFromRoot(servers, {}, identity, pins)[2]
+
+				assert.is_nil(entry.username)
+				assert.is_nil(entry.password)
+			end)
 		end)
 
 		it("lists the catalogs after Downloads in their saved order", function()
@@ -156,11 +217,39 @@ describe("CatalogManager", function()
 		it("reports the menu position of the new catalog and asks for a refresh", function()
 			local servers, menu = library({ { title = "Old", url = "http://old.example/opds" } })
 
-			local new_idx, itemnumber, refresh = CatalogManager.editCatalogFromInput(servers, menu, dialogFields())
+			local new_idx, itemnumber, refresh, server_idx =
+				CatalogManager.editCatalogFromInput(servers, menu, dialogFields())
 
 			assert.equals(3, new_idx)
 			assert.equals(3, itemnumber)
 			assert.is_true(refresh)
+			assert.equals(2, server_idx)
+		end)
+
+		it("adds the catalog after the pinned feeds", function()
+			local servers = { { title = "Old", url = "http://old.example/opds" } }
+			local pins = { { title = "Pin", url = "http://old.example/opds/a", catalog = "http://old.example/opds" } }
+			local menu = numbered(CatalogManager.genItemTableFromRoot(servers, {}, identity, pins))
+
+			local new_idx, __, ___, server_idx = CatalogManager.editCatalogFromInput(servers, menu, dialogFields())
+
+			assert.equals(4, new_idx)
+			assert.equals(2, server_idx)
+			assert.equals("catalog", menu[4].kind)
+			assert.equals(2, menu[4].server_idx)
+			assert.equals("Shelf", menu[4].text)
+		end)
+
+		it("only adds to the list of catalogs when there is no root list to update", function()
+			local servers = { { title = "Old", url = "http://old.example/opds" } }
+
+			local new_idx, itemnumber, __, server_idx =
+				CatalogManager.editCatalogFromInput(servers, nil, dialogFields({ "New", "https://new.example/opds" }))
+
+			assert.same({ "Old", "New" }, pluck(servers, "title"))
+			assert.is_nil(new_idx)
+			assert.is_nil(itemnumber)
+			assert.equals(2, server_idx)
 		end)
 
 		it("does not ask for a refresh when told not to", function()
@@ -499,6 +588,30 @@ describe("CatalogManager", function()
 			assert.is_nil(menu[3].headers)
 		end)
 
+		it("edits the catalog of the entry when pinned feeds come before the catalogs", function()
+			local pins = { { title = "Pin", url = a.url .. "/x", catalog = a.url } }
+			menu = numbered(CatalogManager.genItemTableFromRoot(servers, {}, identity, pins))
+
+			local new_idx, __, ___, server_idx =
+				CatalogManager.editCatalogFromInput(servers, menu, dialogFields({ "B2", "https://b2.example/opds" }), menu[4])
+
+			assert.equals(4, new_idx)
+			assert.equals(2, server_idx)
+			assert.same({ "A", "B2", "C" }, pluck(servers, "title"))
+			assert.equals("B2", menu[4].text)
+			assert.equals(2, menu[4].server_idx)
+			assert.equals("pin", menu[2].kind)
+		end)
+
+		it("changes nothing for an entry that is not a catalog", function()
+			local pins = { { title = "Pin", url = a.url .. "/x", catalog = a.url } }
+			menu = numbered(CatalogManager.genItemTableFromRoot(servers, {}, identity, pins))
+
+			assert.is_nil(CatalogManager.editCatalogFromInput(servers, menu, dialogFields({ "X" }), menu[2]))
+
+			assert.same({ "A", "B", "C" }, pluck(servers, "title"))
+		end)
+
 		it("moves the headers to the new address, so they no longer go to the old one", function()
 			local headers = { { name = "X-Token", value = "abc" } }
 			b.headers = headers
@@ -574,6 +687,32 @@ describe("CatalogManager", function()
 			CatalogManager.deleteCatalog(servers, menu, menu[2])
 
 			assert.is_nil(RequestHeaders.forUrl(servers, "http://a.example/opds"))
+		end)
+
+		it("removes the catalog of the entry when pinned feeds come first, and renumbers the ones after it", function()
+			local servers = {
+				{ title = "A", url = "http://a.example/opds" },
+				{ title = "B", url = "http://b.example/opds" },
+				{ title = "C", url = "http://c.example/opds" },
+			}
+			local pins = { { title = "Pin", url = "http://a.example/opds/x", catalog = "http://a.example/opds" } }
+			local menu = numbered(CatalogManager.genItemTableFromRoot(servers, {}, identity, pins))
+
+			CatalogManager.deleteCatalog(servers, menu, menu[4])
+
+			assert.same({ "A", "C" }, pluck(servers, "title"))
+			assert.same({ "downloads", "pin", "catalog", "catalog" }, pluck(menu, "kind"))
+			assert.same({ "Downloads", "A", "C" }, { menu[1].text, menu[3].text, menu[4].text })
+			assert.same({ 1, 2 }, pluck(menu, "server_idx"))
+		end)
+
+		it("removes nothing for an entry that is not a catalog", function()
+			local servers, menu = threeCatalogs()
+
+			CatalogManager.deleteCatalog(servers, menu, menu[1])
+
+			assert.same({ "A", "B", "C" }, pluck(servers, "title"))
+			assert.equals(4, #menu)
 		end)
 	end)
 

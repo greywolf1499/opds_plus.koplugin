@@ -122,7 +122,7 @@ end
 
 --- Check if sync is properly configured and start sync process
 -- @param browser table OPDSBrowser instance
--- @param server_idx number|nil Index of specific server to sync (nil for all)
+-- @param server_idx number|nil Place in browser.servers of the one catalog to sync (nil for all set to sync)
 function SyncManager.checkAndStartSync(browser, server_idx)
 	if not browser.settings.sync_dir then
 		UIManager:show(InfoMessage:new {
@@ -133,8 +133,8 @@ function SyncManager.checkAndStartSync(browser, server_idx)
 
 	local servers_to_sync = {}
 	if server_idx then
-		-- A specific server is synced even when its sync option is off (first item is "Downloads", so subtract 1)
-		servers_to_sync[1] = browser.servers[server_idx - 1]
+		-- A specific server is synced even when its sync option is off
+		servers_to_sync[1] = browser.servers[server_idx]
 	else
 		for _, server in ipairs(browser.servers) do
 			if server.sync then

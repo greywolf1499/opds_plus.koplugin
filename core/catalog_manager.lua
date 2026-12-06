@@ -2,40 +2,79 @@
 -- Handles catalog configuration, CRUD operations, and sync settings
 
 local CatalogUtils = require("utils.catalog_utils")
+local Constants = require("models.constants")
+local PinManager = require("core.pin_manager")
 local RequestHeaders = require("utils.request_headers")
 local _ = require("gettext")
 
 local CatalogManager = {}
 
--- Generate root item table from server list
+-- The root list entry of a catalog. `kind` and `server_idx` (its place in the list of catalogs) say what
+-- the entry is, as its place in the root list moves with the pinned feeds above it.
+local function catalogEntry(server, server_idx)
+	local entry = CatalogUtils.buildRootEntry(server)
+	entry.kind = "catalog"
+	entry.server_idx = server_idx
+	return entry
+end
+
+-- Generate root item table: Downloads, the pinned feeds, then the catalogs
 -- @param servers table List of server configurations
 -- @param downloads table Download queue
--- @param _ function Gettext translation function
--- @return table Item table for root menu
-function CatalogManager.genItemTableFromRoot(servers, downloads, _)
+-- @param gettext function Gettext translation function
+-- @param pins table|nil Pinned feeds (see core/pin_manager.lua)
+-- @return table Item table for root menu; every entry has a kind: "downloads", "pin" (with pin_idx) or
+-- "catalog" (with server_idx)
+function CatalogManager.genItemTableFromRoot(servers, downloads, gettext, pins)
 	local item_table = {
 		{
-			text = _("Downloads"),
+			text = gettext("Downloads"),
 			mandatory = #downloads,
+			kind = "downloads",
 		},
 	}
-	for _, server in ipairs(servers) do
-		table.insert(item_table, CatalogUtils.buildRootEntry(server))
+	for pin_idx, pin in ipairs(pins or {}) do
+		local parent = PinManager.parentOf(servers, pin)
+		table.insert(item_table, {
+			text = Constants.ICONS.PIN .. " " .. pin.title,
+			mandatory = parent and parent.title or gettext("Catalog removed"),
+			url = pin.url,
+			kind = "pin",
+			pin_idx = pin_idx,
+			broken = not parent or nil,
+		})
+	end
+	for server_idx, server in ipairs(servers) do
+		table.insert(item_table, catalogEntry(server, server_idx))
 	end
 	return item_table
 end
 
+-- Position of a catalog's entry in the root list
+local function rootPosition(item_table, server_idx)
+	for position, entry in ipairs(item_table) do
+		if entry.kind == "catalog" and entry.server_idx == server_idx then
+			return position
+		end
+	end
+end
+
 -- Add or update a catalog from input fields
 -- @param servers table List of server configurations
--- @param item_table table Current item table
+-- @param item_table table|nil Root list to update in place (nil when it is not shown, as inside a catalog)
 -- @param fields table Input fields: [1]=title, [2]=url, [3]=username, [4]=password, [5]=raw_names, [6]=sync,
 -- [7]=custom HTTP headers (a list of { name, value }, copied; none when empty or nil), [8]=stream progress sync,
 -- [9]=download subfolders (nil for those of all catalogs, "" for none), [10]=keep copies of its pages for
 -- browsing without Wi-Fi (true or false; nil to keep them when it has no credentials or custom headers)
--- @param item table|nil Existing item to update (nil for new)
+-- @param item table|nil Root list entry of the catalog to update (nil for new)
 -- @param no_refresh boolean Don't refresh item table if true
--- @return number, number New index, item number for refresh
+-- @return number|nil, number|nil, boolean, number Root list position of the catalog, item number to show
+-- (-1 to stay on the page), whether to refresh, and its place in servers. Nothing for an entry that is not
+-- a catalog.
 function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, no_refresh)
+	if item and (item.kind ~= "catalog" or not servers[item.server_idx]) then
+		return nil
+	end
 	local headers = RequestHeaders.copy(fields[7])
 	local cache_offline = fields[10]
 	if type(cache_offline) ~= "boolean" then cache_offline = nil end
@@ -52,40 +91,56 @@ function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, 
 		cache_offline = cache_offline,
 	}
 
-	local new_item = CatalogUtils.buildRootEntry(new_server)
-	local new_idx, itemnumber
+	local server_idx, position, itemnumber
 
 	if item then
 		-- Editing existing catalog
-		new_idx = item.idx
+		server_idx = item.server_idx
+		position = item_table and rootPosition(item_table, server_idx)
 		itemnumber = -1
 		-- The edit dialog has no field for the default catalog, so carry it over
-		local old_server = servers[new_idx - 1]
-		new_server.is_default = old_server and old_server.is_default or nil
+		local old_server = servers[server_idx]
+		new_server.is_default = old_server.is_default
 		-- The sync checkpoint belongs to the feed it was taken from: keep it only for the same address
-		if old_server and old_server.url == new_server.url then
+		if old_server.url == new_server.url then
 			new_server.last_download = old_server.last_download
 		end
 	else
-		-- Adding new catalog
-		new_idx = #servers + 2 -- +1 for 0-based, +1 for "Downloads" entry
-		itemnumber = new_idx
+		-- Adding new catalog: catalogs come last in the root list
+		server_idx = #servers + 1
+		position = item_table and #item_table + 1
+		itemnumber = position
 	end
 
-	servers[new_idx - 1] = new_server
-	item_table[new_idx] = new_item
+	servers[server_idx] = new_server
+	if position then
+		item_table[position] = catalogEntry(new_server, server_idx)
+	end
 
-	return new_idx, itemnumber, (not no_refresh)
+	return position, itemnumber, (not no_refresh), server_idx
 end
 
 -- Delete a catalog from the list
 -- @param servers table List of server configurations
--- @param item_table table Current item table
--- @param item table Item to delete
+-- @param item_table table|nil Root list to update in place
+-- @param item table Root list entry of the catalog to delete
 -- @return table Updated item table
 function CatalogManager.deleteCatalog(servers, item_table, item)
-	table.remove(servers, item.idx - 1)
-	table.remove(item_table, item.idx)
+	local server_idx = item.kind == "catalog" and item.server_idx
+	if not server_idx or not servers[server_idx] then
+		return item_table
+	end
+	table.remove(servers, server_idx)
+	for position = #(item_table or {}), 1, -1 do
+		local entry = item_table[position]
+		if entry.kind == "catalog" then
+			if entry.server_idx == server_idx then
+				table.remove(item_table, position)
+			elseif entry.server_idx > server_idx then
+				entry.server_idx = entry.server_idx - 1
+			end
+		end
+	end
 	return item_table
 end
 

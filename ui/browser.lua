@@ -40,6 +40,8 @@ local FeedCopies = require("ui.feed_copies")
 
 -- Import the catalog manager
 local CatalogManager = require("core.catalog_manager")
+local PinManager = require("core.pin_manager")
+local PinDialog = require("ui.dialogs.pin_dialog")
 
 -- Import the catalog utilities
 local CatalogUtils = require("utils.catalog_utils")
@@ -194,7 +196,28 @@ function OPDSBrowser:showCatalogMenu()
 end
 
 function OPDSBrowser:genItemTableFromRoot()
-    return CatalogManager.genItemTableFromRoot(self.servers, self.downloads, _)
+    return CatalogManager.genItemTableFromRoot(self.servers, self.downloads, _, self:pins())
+end
+
+--- The pinned feeds, a list that is saved with the settings
+function OPDSBrowser:pins()
+    if not self.pinned_feeds then
+        self.pinned_feeds = {}
+    end
+    return self.pinned_feeds
+end
+
+local function atRoot(browser)
+    return not browser.paths or #browser.paths == 0
+end
+
+--- Show the root list again after it changed, with the entry at `itemnumber` in focus (-1: stay on the page)
+function OPDSBrowser:refreshRoot(itemnumber)
+    if atRoot(self) then
+        self.item_table = self:genItemTableFromRoot()
+        self:switchItemTable(nil, self.item_table, itemnumber or -1)
+    end
+    StateManager.getInstance():markDirty()
 end
 
 function OPDSBrowser:addEditCatalog(item)
@@ -210,24 +233,30 @@ function OPDSBrowser:addSubCatalog(item_url)
 end
 
 function OPDSBrowser:editCatalogFromInput(fields, item, no_refresh)
-    local old_server = item and self.servers[item.idx - 1]
-    local new_idx, itemnumber, should_refresh = CatalogManager.editCatalogFromInput(
-        self.servers, self.item_table, fields, item, no_refresh)
+    local old_server = item and item.kind == "catalog" and self.servers[item.server_idx]
+    local linked = old_server and PinManager.pinsOf(self.servers, self:pins(), old_server)
+    -- Inside a catalog the page shown is not the root list: the root list is rebuilt when it is shown again
+    local __, itemnumber, should_refresh, server_idx = CatalogManager.editCatalogFromInput(
+        self.servers, atRoot(self) and self.item_table or nil, fields, item, no_refresh)
+    if not server_idx then return end
     if old_server then
-        FeedCopies.forgetCatalog(old_server, self.servers[new_idx - 1])
+        FeedCopies.forgetCatalog(old_server, self.servers[server_idx])
+        PinManager.link(linked, self.servers[server_idx])
     end
 
-    if should_refresh then
-        self:switchItemTable(nil, self.item_table, itemnumber)
+    if should_refresh and atRoot(self) then
+        self:refreshRoot(itemnumber)
+    else
+        StateManager.getInstance():markDirty()
     end
-    StateManager.getInstance():markDirty()
 end
 
 function OPDSBrowser:deleteCatalog(item)
-    FeedCopies.forgetCatalog(self.servers[item.idx - 1])
-    self.item_table = CatalogManager.deleteCatalog(self.servers, self.item_table, item)
-    self:switchItemTable(nil, self.item_table, -1)
-    StateManager.getInstance():markDirty()
+    if item.kind ~= "catalog" or not self.servers[item.server_idx] then return end
+    FeedCopies.forgetCatalog(self.servers[item.server_idx])
+    CatalogManager.deleteCatalog(self.servers, nil, item)
+    -- Its pins stay, marked as broken
+    self:refreshRoot(-1)
 end
 
 function OPDSBrowser:fetchFeed(item_url, headers_only)
@@ -443,15 +472,78 @@ function OPDSBrowser:onMenuSelect(item)
         local book_info_dialog = BookInfoDialog.build(self, item)
         UIManager:show(book_info_dialog)
     else                         -- catalog or Search item
-        if #self.paths == 0 and item.idx == 1 then -- root list, Downloads item
+        if atRoot(self) and item.kind == "downloads" then
             if #self.downloads > 0 then
                 self:showDownloadList()
             end
             return true
         end
+        if atRoot(self) and item.kind == "pin" then
+            self:openPin(item)
+            return true
+        end
         self:openCatalog(item)
     end
     return true
+end
+
+--- The context to load a catalog's pages with: its credentials, sent only to its own server, and its
+-- saved copies
+local function rootContext(browser, root)
+    local context = BrowserContext.fromBrowser(browser)
+    context.username, context.password = root.username, root.password
+    context.basic_auth_origin = RequestHeaders.originKey(root.url) or false
+    context.feed_cache = BrowserContext.feedCache(browser.settings, root)
+    return context
+end
+
+--- Open a pinned feed of the root list, as a page of its catalog
+function OPDSBrowser:openPin(item)
+    local pins = self:pins()
+    local pin = pins[item.pin_idx]
+    if not pin then return end
+    local parent = PinManager.parentOf(self.servers, pin)
+    if not parent then
+        PinDialog.confirmUnpin(pins, pin, _("The catalog of this pinned feed was removed. Unpin it?"), function()
+            self:refreshRoot(-1)
+        end)
+        return
+    end
+    local root = CatalogUtils.buildRootEntry(parent)
+    self:updateCatalog(pin.url, false, {
+        context = rootContext(self, root),
+        title = pin.title,
+        root = root,
+    })
+end
+
+--- Whether the feed shown can be pinned to the root list: a page of a catalog, but not search results
+function OPDSBrowser:canPinFeed()
+    local path = self.paths and self.paths[#self.paths]
+    return path ~= nil and not path.search and self.root_catalog_url ~= nil
+end
+
+--- Ask for a name and pin a feed of the catalog browsed to the root list
+function OPDSBrowser:pinFeed(feed_url, title)
+    local parent = PinManager.parentOf(self.servers, {
+        catalog = self.root_catalog_url,
+        catalog_title = self.root_catalog_title,
+    })
+    if not parent then return end
+    PinDialog.pin(self:pins(), feed_url, title, parent, function()
+        StateManager.getInstance():markDirty()
+    end)
+end
+
+--- Rename, unpin or move a pinned feed of the root list
+function OPDSBrowser:showPinDialog(item)
+    local pins = self:pins()
+    local pin = pins[item.pin_idx]
+    if not pin then return end
+    PinDialog.showActions(pins, pin, function(position)
+        -- Downloads comes before the pins
+        self:refreshRoot(position and position + 1 or -1)
+    end)
 end
 
 --- Show the entries of a catalog, or ask for the terms of a search item.
@@ -463,12 +555,7 @@ function OPDSBrowser:openCatalog(item)
     self:cancelCatalogLoad()
     local generation = self._catalog_generation
     local root = #self.paths == 0
-    local context = BrowserContext.fromBrowser(self)
-    if root then
-        context.username, context.password = item.username, item.password
-        context.basic_auth_origin = RequestHeaders.originKey(item.url) or false
-        context.feed_cache = BrowserContext.feedCache(self.settings, item)
-    end
+    local context = root and rootContext(self, item) or BrowserContext.fromBrowser(self)
     if item.searchable then
         NetworkMgr:runWhenConnected(function()
             if self._catalog_generation ~= generation then return end
@@ -495,7 +582,8 @@ function OPDSBrowser:openDefaultCatalog()
     end
 end
 
--- Menu action on item long-press: select books in a catalog, or edit / delete a catalog of the root list
+-- Menu action on item long-press: select books or pin a feed in a catalog; on the root list, edit / delete
+-- a catalog or rename / move / unpin a pinned feed
 function OPDSBrowser:onMenuHold(item)
     if #self.paths > 0 then
         if BatchDownload.isBook(item) then
@@ -504,10 +592,16 @@ function OPDSBrowser:onMenuHold(item)
             else
                 BatchDownload.start(self, item)
             end
+        elseif not self.selection and item.url and not item.authentication then
+            self:pinFeed(item.url, item.text)
         end
         return true
     end
-    if item.idx == 1 then return true end -- Downloads item
+    if item.kind == "pin" then
+        self:showPinDialog(item)
+        return true
+    end
+    if item.kind ~= "catalog" then return true end -- Downloads item
     local dialog
     dialog = ButtonDialog:new {
         title = item.text,
@@ -520,7 +614,7 @@ function OPDSBrowser:onMenuHold(item)
                         UIManager:close(dialog)
                         NetworkMgr:runWhenConnected(function()
                             self.sync_force = true
-                            self:checkSyncDownload(item.idx)
+                            self:checkSyncDownload(item.server_idx)
                         end)
                     end,
                 },
@@ -530,7 +624,7 @@ function OPDSBrowser:onMenuHold(item)
                         UIManager:close(dialog)
                         NetworkMgr:runWhenConnected(function()
                             self.sync_force = false
-                            self:checkSyncDownload(item.idx)
+                            self:checkSyncDownload(item.server_idx)
                         end)
                     end,
                 },
@@ -797,8 +891,8 @@ function OPDSBrowser:updateFieldInCatalog(item, name, value)
     StateManager.getInstance():markDirty()
 end
 
-function OPDSBrowser:checkSyncDownload(idx)
-    SyncManager.checkAndStartSync(self, idx)
+function OPDSBrowser:checkSyncDownload(server_idx)
+    SyncManager.checkAndStartSync(self, server_idx)
 end
 
 return OPDSBrowser

@@ -224,6 +224,22 @@ files were written and no `.part` file is left, and that both get the ✓ mark. 
 the two out, and **Add to Downloads** queues the rest. Shots: `batch_select`, `batch_select_list` and
 `batch_confirm`.
 
+### Pinned feeds
+
+```bash
+tools/e2e/catalog/run.sh pins
+```
+
+`pins` adds a catalog on `localhost` (its own origin, unlike Mock Library on `127.0.0.1`) with a username,
+a password and a custom header. Inside it, a long-press on **Echo request headers** and the page menu's
+**Pin to catalog list** on **Series and authors** pin both feeds under their own names, without credentials of
+their own. The list of catalogs then shows them between Downloads and the catalogs, with the catalog's name.
+Tapping the echo pin shows that it was fetched with the catalog's `Authorization` and custom header, and Back
+returns to the list of catalogs. A pin's long-press moves and renames it, and the scenario checks the order
+saved in the settings and **Settings → Catalogs → Pinned feeds**. Deleting the catalog keeps both pins, marked
+**Catalog removed**: a tap unpins one, the long-press **Unpin** the other. Shots: `pins_dialog`, `pins_root`,
+`pins_actions` and `pins_removed`.
+
 ### Authentication discovery
 
 ```bash
