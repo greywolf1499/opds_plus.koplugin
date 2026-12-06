@@ -11,7 +11,7 @@
 
 # OPDS Plus - Enhanced OPDS Browser for KOReader
 
-**Version:** 1.6.0
+**Version:** 1.7.0
 
 **OPDS Plus** is a feature-rich enhancement of KOReader's built-in OPDS catalog browser, providing visual book cover displays, multiple viewing modes, and extensive customization options for browsing online book catalogs.
 
@@ -94,6 +94,21 @@
 |  ![OPDS 2.0 Start Page](.github/screenshots/opds2_shelves.png)  | ![Facets](.github/screenshots/opds2_facets.png) |
 |     *Groups and shelves from an OPDS 2.0 start page*      |       *Narrow a catalog with its facets*        |
 
+|                       **Downloaded Books**                        |                         **Open a Downloaded Book**                         |
+| :---------------------------------------------------------------: | :------------------------------------------------------------------------: |
+| ![Downloaded Books Marked](.github/screenshots/downloaded_badge.png) | ![Open a Downloaded Book](.github/screenshots/downloaded_open.png) |
+|              *A ✓ marks the books already on the device*              |                  *Open the copy on the device from its details*                  |
+
+|                     **Download Many Books**                      |                       **Offline Copies**                        |
+| :--------------------------------------------------------------: | :-------------------------------------------------------------: |
+| ![Select Books to Download](.github/screenshots/batch_select.png) | ![Catalog Page Offline](.github/screenshots/offline_copy.png) |
+|          *Tick books, then download them all at once*          |          *Browse pages you opened with Wi-Fi off*           |
+
+|                      **Pinned Feeds**                       |                       **Search All Catalogs**                        |
+| :---------------------------------------------------------: | :-----------------------------------------------------------------: |
+| ![Pinned Feeds](.github/screenshots/pinned_feeds.png) | ![Search All Catalogs](.github/screenshots/federated_search.png) |
+|       *Feeds pinned to the top of the list of catalogs*       |                *What each catalog found, in one list*                |
+
 The screenshots come from a mock catalog of public-domain classics with generated covers
 (`tools/e2e/catalog/screenshots.sh` regenerates them).
 
@@ -145,6 +160,10 @@ updating, and setting up Calibre-Web, Kavita and Komga.
 ### Updating (New in 1.4.0)
 
 From 1.4.0 on, OPDS Plus updates itself: open **OPDS Plus Catalog → Settings → Updates** and tap **Check for updates**. It shows what is new and installs it when you tap **Install**; restart KOReader when asked. **Roll back to previous version** puts the version before the update back. Versions before 1.4.0 can't update themselves, so install 1.4.0 by hand once, as above.
+
+**Kindle, Kobo and other e-readers where KOReader runs from its own folder:** up to 1.6.0, **Check for updates**
+fails there with "OPDS Plus can't tell where it is installed" ([#142](https://github.com/greywolf1499/opds_plus.koplugin/issues/142)).
+Install 1.7.0 by hand once, as above; from then on, updates from within KOReader work.
 
 From 1.6.0, release notes use headings, lists and emphasis, including on KOReader v2025.10.
 Use page keys or touch scrolling for long notes. **Install**, **Skip this version** and **Later** work as before.

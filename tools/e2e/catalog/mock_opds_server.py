@@ -38,10 +38,11 @@ Endpoints (GET and HEAD):
                           points at /komga/opds/v2/books/ID/pages/N (one-based, counted too) and at a text entry;
                           page 2 is an AVIF page (not served) with a PNG alternate
   /opds/showcase          public-domain books for the README screenshots (see showcase.py); with --covers DIR
-                          their covers are DIR/N.png (make_covers.py draws them), served as /showcase/cover/N.png
-  /opds2/showcase, /opds2/showcase/books?genre=G
-                          the same books as an OPDS 2.0 catalog: a start page with a group and a shelf, and the
-                          list of books with a Genre facet
+                          their covers are DIR/N.png (make_covers.py draws them), served as /showcase/cover/N.png;
+                          its search link is /opds/showcase/search?q={searchTerms} (title, author or series)
+  /opds2/showcase, /opds2/showcase/books?genre=G, /opds2/showcase/search?query=Q
+                          the same books as an OPDS 2.0 catalog: a start page with a group, a shelf and a templated
+                          search link, the list of books with a Genre facet, and search results
   /__stats, /__stats/reset  JSON counters for cover/thumb requests: current and max in-flight, request count,
                           requests that carried an Authorization header
 Every request is appended to --log as one JSON line (method, path, headers).
@@ -511,9 +512,17 @@ def opds2_search(q):
     }
 
 
-def showcase_feed():
+def showcase_matches(q, name):
+    """Numbers of the showcase books whose title, author or series has the terms of parameter `name` in it."""
+    query = q.get(name, [""])[0].strip().lower()
+    return [n for n, (title, author, series, _) in enumerate(SHOWCASE, start=1)
+            if query and any(query in (field or "").lower() for field in (title, author, series))]
+
+
+def showcase_feed(numbers=None, feed_title="Classics", self_href="/opds/showcase"):
     entries = []
-    for n, (title, author, series, number) in enumerate(SHOWCASE, start=1):
+    for n in numbers if numbers is not None else range(1, len(SHOWCASE) + 1):
+        title, author, series, number = SHOWCASE[n - 1]
         body = (f"    <summary>{escape(title)}, by {escape(author)}. A public-domain classic.</summary>\n"
                 f"    <dc:language>en</dc:language>\n")
         if series:
@@ -526,7 +535,8 @@ def showcase_feed():
                        f'    <link rel="http://opds-spec.org/image/thumbnail" href="{cover}" type="image/png"/>\n'
                        f'    <link rel="http://opds-spec.org/acquisition" href="/dl/{n}.epub" '
                        f'type="application/epub+zip"/>\n  </entry>')
-    return feed("Classics", "/opds/showcase", ACQ, entries)
+    search = '  <link rel="search" type="application/atom+xml" href="/opds/showcase/search?q={searchTerms}"/>\n'
+    return feed(feed_title, self_href, ACQ, entries, search)
 
 
 def showcase_cover(n):
@@ -557,7 +567,8 @@ def opds2_showcase_home():
     books = "/opds2/showcase/books"
     return {
         "metadata": {"title": "Classics"},
-        "links": [{"rel": "self", "href": "/opds2/showcase", "type": OPDS2}],
+        "links": [{"rel": "self", "href": "/opds2/showcase", "type": OPDS2},
+                  {"rel": "search", "href": "/opds2/showcase/search{?query}", "type": OPDS2, "templated": True}],
         "navigation": [{"title": "All classics", "href": books, "type": OPDS2}],
         "groups": [
             {"metadata": {"title": "New arrivals", "numberOfItems": len(SHOWCASE)},
@@ -587,6 +598,14 @@ def opds2_showcase_books(q):
         "links": [{"rel": "self", "href": books, "type": OPDS2}],
         "facets": [{"metadata": {"title": "Genre"}, "links": facet_links}],
         "publications": [opds2_showcase_publication(n) for n in numbers],
+    }
+
+
+def opds2_showcase_search(q):
+    return {
+        "metadata": {"title": "Search results"},
+        "links": [{"rel": "start", "href": "/opds2/showcase", "type": OPDS2}],
+        "publications": [opds2_showcase_publication(n) for n in showcase_matches(q, "query")],
     }
 
 
@@ -686,12 +705,17 @@ class Handler(BaseHTTPRequestHandler):
             return 200, ACQ, pdf_feed().encode()
         if url_path == "/opds/showcase":
             return 200, ACQ, showcase_feed().encode()
+        if url_path == "/opds/showcase/search":
+            return 200, ACQ, showcase_feed(showcase_matches(q, "q"), "Search results",
+                                           "/opds/showcase/search").encode()
         if url_path.startswith("/showcase/cover/") and url_path.endswith(".png"):
             return 200, "image/png", showcase_cover(int(url_path.rsplit("/", 1)[1].split(".")[0]))
         if url_path == "/opds2/showcase":
             return 200, OPDS2, json.dumps(opds2_showcase_home()).encode()
         if url_path == "/opds2/showcase/books":
             return 200, OPDS2, json.dumps(opds2_showcase_books(q)).encode()
+        if url_path == "/opds2/showcase/search":
+            return 200, OPDS2, json.dumps(opds2_showcase_search(q)).encode()
         if url_path == "/opds2/home":
             return 200, OPDS2, json.dumps(opds2_home()).encode()
         if url_path == "/opds2/books":

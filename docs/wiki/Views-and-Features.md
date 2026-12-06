@@ -54,6 +54,10 @@ A book that is on the device has a ✓ in the top right corner of its cover in L
 its row in a catalog without covers. Its details start with **Open**, which closes the catalog and opens the book.
 **Download** is still there and asks before replacing the file.
 
+| A ✓ on the books on the device | **Open** in their details |
+| :---: | :---: |
+| ![Downloaded books marked](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/downloaded_badge.png) | ![Open a downloaded book](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/downloaded_open.png) |
+
 - OPDS Plus remembers where it saved each book, whether from its details, the **Downloads** list or a sync. A book
   is recognized by its server and id, or by its download link, so it is marked in search results and other
   feeds too.
@@ -74,6 +78,8 @@ In a catalog page with books, the menu at the top left offers **Download all boo
   long-pressing a book ticks it instead of opening it, and the title counts the books selected. The menu then
   offers **Download selected**, **Select all**, **Select none** and **Exit selection**. Back, or opening another
   catalog, ends the selection. A long-press on a book starts selecting too, with that book ticked.
+
+![Two books selected](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/batch_select.png)
 
 Before anything is fetched, OPDS Plus says how many books go to which folder:
 
@@ -187,6 +193,8 @@ to reach them in one tap:
 - An OPDS 2.0 shelf (a group of books in a Komga or other OPDS 2.0 feed) is pinned by its place in the feed.
   If the server later lists its shelves in another order, the pin may open a different shelf.
 
+![Two pinned feeds above the catalogs](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/pinned_feeds.png)
+
 ### Search all catalogs
 
 **Search all catalogs…** is the first entry of the menu at the top left of the list of catalogs. Enter what you
@@ -200,6 +208,8 @@ other, each with its own username, password and custom headers, and then lists o
 | **no search** | the catalog offers no search |
 | **sign-in failed** | the server refused the catalog's login |
 | **failed** | the server did not answer, or sent something OPDS Plus can't read |
+
+![What each catalog found](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/federated_search.png)
 
 Catalogs that found books come first, in the order of the list of catalogs. Tap one for its results: they work like
 any page of that catalog, with book details, downloads and more pages. Back returns to the list, Back again to
@@ -223,6 +233,8 @@ Catalog pages you open are kept on the device (**Settings → Catalogs → Offli
 - with Wi-Fi off, a page with a copy opens without asking for Wi-Fi, and its title ends in **(Offline)**.
   A page never opened still asks for Wi-Fi;
 - when the server does not answer, the copy stands in, also marked **(Offline)**.
+
+![A catalog page browsed with Wi-Fi off](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/offline_copy.png)
 
 Turn off **Show saved pages first** to have pages come from the server first; the copy then only stands in
 when the server does not answer. Android always works that way, as it has no background process to check

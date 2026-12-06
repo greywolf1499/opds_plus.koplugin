@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-06
+
+**Kindle, Kobo and other e-readers where KOReader runs from its own folder: install this release by hand once.** Up to 1.6.0, **Check for updates** fails there (#142); from 1.7.0 on, updates from within KOReader work. Elsewhere: **OPDS Plus Catalog → Settings → Updates → Check for updates**.
+Settings are now grouped into **Catalogs**, **Appearance**, **Covers**, **Downloads**, **Page streaming**, **Updates** and **Developer**; existing settings are kept.
+Download subfolders, and loading pages ahead on servers other than Kavita and Komga, are **off by default**. Offline copies are kept for catalogs without a username, password or custom headers; tick **Keep offline copies** in a catalog's **Edit** dialog for the others.
+
 ### Added
 
 - **Downloaded Books Marked**: A book that is on the device has a ✓ in the corner of its cover in List and Grid View, and at the end of its row in a catalog without covers. Its details offer **Open**, which closes the catalog and opens the book; **Download** stays and asks before replacing the file. OPDS Plus remembers where it saved each book (single downloads, the **Downloads** list and sync) by its server and id or its download link, in `settings/opdsplus_library.lua` without the links themselves, and also looks where a download would save it now, so books downloaded before 1.7.0 count too. A book deleted from the device loses its mark. Turn the marks off with **Downloads → Mark downloaded books**.
@@ -275,7 +281,8 @@ OAuth login and downloaded-book progress synchronization are not included.
 - Derivative of KOReader's built-in OPDS plugin with major UI/UX enhancements.
 - Licensed under AGPLv3 consistent with KOReader.
 
-[Unreleased]: https://github.com/greywolf1499/opds_plus.koplugin/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/greywolf1499/opds_plus.koplugin/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.7.0
 [1.6.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.6.0
 [1.5.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.5.0
 [1.4.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.4.0

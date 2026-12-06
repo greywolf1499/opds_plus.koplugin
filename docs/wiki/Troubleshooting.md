@@ -88,6 +88,11 @@ own headers. Add them in the catalog's **Edit** dialog under **Headers**: see
 See [Updating](Updating#when-an-update-fails) for the update messages. If OPDS Plus disappeared after an update
 was interrupted, rename `opds_plus.koplugin.bak` back to `opds_plus.koplugin` in KOReader's `plugins` folder.
 
+- **"OPDS Plus can't tell where it is installed"** on a Kindle, a Kobo or another e-reader where KOReader runs
+  from its own folder: versions up to 1.6.0 can't update themselves there
+  ([#142](https://github.com/greywolf1499/opds_plus.koplugin/issues/142)). Install 1.7.0 or later by hand once,
+  as described in [Installation](Installation); updates from within KOReader work from then on.
+
 ## Reporting a problem
 
 1. Turn on **Settings → Developer → Debug mode** for more detailed logging.

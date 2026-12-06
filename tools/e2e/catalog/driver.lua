@@ -4687,6 +4687,10 @@ local function shots_steps()
     local StateManager = require("core.state_manager")
     local c = checker("shots")
     local p, b, server, previous_mode, menu, depth
+    local saved_servers, saved_pins, classics2, offline
+    -- Books shown as on the device, and books ticked while selecting: all on the first page of the grid
+    local downloaded = { "Moby-Dick", "Dracula" }
+    local ticked = { "Pride and Prejudice", "Frankenstein" }
 
     local function pause(seconds, advance)
         UIManager:scheduleIn(seconds, advance)
@@ -4731,6 +4735,53 @@ local function shots_steps()
         while #UIManager._window_stack > keep do
             UIManager:close(UIManager._window_stack[#UIManager._window_stack].widget)
         end
+    end
+
+    local function window_titled(title)
+        for i = #UIManager._window_stack, 1, -1 do
+            local widget = UIManager._window_stack[i].widget
+            if type(widget) == "table" and widget.title == title then return widget end
+        end
+    end
+
+    local function root_catalog(title)
+        for _, item in ipairs(b.item_table) do
+            if item.kind == "catalog" and item.text == title then return item end
+        end
+    end
+
+    local function find_button(root, text)
+        local seen = {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return nil end
+            seen[widget] = true
+            if widget.text == text and type(widget.callback) == "function" then return widget end
+            for _, child in ipairs(widget) do
+                local found = walk(child)
+                if found then return found end
+            end
+        end
+        return walk(root)
+    end
+
+    -- The marks drawn on covers: the boxes of the books selected, and the ✓ of books on the device
+    local function marks()
+        local found, seen = { selected = 0, downloaded = 0 }, {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return end
+            seen[widget] = true
+            local text = widget[1]
+            if type(text) == "table" and text.text == "✓" and text.fgcolor then
+                if widget.overlap_align == "left" and tonumber(text.fgcolor.a) == 0 then
+                    found.selected = found.selected + 1
+                elseif widget.overlap_align == "right" then
+                    found.downloaded = found.downloaded + 1
+                end
+            end
+            for _, child in ipairs(widget) do walk(child) end
+        end
+        walk(b)
+        return found
     end
 
     local function changelog_notes()
@@ -4851,6 +4902,141 @@ local function shots_steps()
             close_above(depth)
             close_browser(p)
             remove_server(p, server)
+            -- The 1.7.0 features, on catalogs of their own: KOReader's default catalogs are on the internet
+            saved_servers, saved_pins = {}, {}
+            for index = #p.servers, 1, -1 do table.insert(saved_servers, 1, table.remove(p.servers, index)) end
+            for index = #p.pinned_feeds, 1, -1 do table.insert(saved_pins, 1, table.remove(p.pinned_feeds, index)) end
+            add_server(p, "Classics", "/opds/showcase")
+            classics2 = add_server(p, "Classics (OPDS 2.0)", "/opds2/showcase")
+            add_server(p, "Magazines", "/opds/nav")
+            StateManager.getInstance():setDisplayMode("grid")
+            b = open_browser()
+            b:onMenuSelect(root_catalog("Classics"))
+        end,
+        function(advance)
+            c.check("classics_again", count(b) == 12, count(b))
+            return wait_covers(advance)
+        end,
+        function(advance)
+            -- Two books on the device, as if downloaded: recorded where they were saved
+            local DownloadManager = require("core.download_manager")
+            local LocalLibrary = require("services.local_library_index")
+            local dir = fresh_dir()
+            for _, title in ipairs(downloaded) do
+                local item = find_item(b, title)
+                local path = dir .. "/" .. title .. ".epub"
+                local f = assert(io.open(path, "wb"))
+                f:write("PK")
+                f:close()
+                LocalLibrary.record(path, item.acquisitions[1].href, DownloadManager.bookId(b, item))
+            end
+            b:updateItems(1)
+            wait_for(function() return marks().downloaded == #downloaded end, 10, function(ok)
+                c.check("downloaded_marked", ok, marks().downloaded)
+                pause(1, advance)
+            end)
+            return "async"
+        end,
+        function(advance)
+            shot("downloaded_badge")
+            b:onMenuSelect(find_item(b, downloaded[2]))
+            return pause(2, advance)
+        end,
+        function(advance)
+            c.check("downloaded_open", find_button(b.book_info_dialog, "Open (EPUB)") ~= nil)
+            shot("downloaded_open")
+            if b.book_info_dialog then UIManager:close(b.book_info_dialog) end
+            depth = #UIManager._window_stack
+            b.onLeftButtonTap()
+            c.check("select_offered", press_button(top_widget(), "Select books") == true)
+            close_above(depth)
+            for _, title in ipairs(ticked) do b:onMenuSelect(find_item(b, title)) end
+            return pause(1, advance)
+        end,
+        function()
+            local drawn = marks()
+            c.check("batch_ticked", drawn.selected == #ticked and b.title_bar.title == "2 books selected",
+                drawn.selected .. " " .. tostring(b.title_bar.title))
+            shot("batch_select")
+            depth = #UIManager._window_stack
+            b.onLeftButtonTap()
+            c.check("selection_ended", press_button(top_widget(), "Exit selection") == true and b.selection == nil)
+            close_above(depth)
+            -- With Wi-Fi off, the copy kept of the page opens instead
+            b:onReturn()
+            offline = simulate_offline()
+            StateManager.getInstance():setDisplayMode("list")
+            b:onMenuSelect(root_catalog("Classics"))
+        end,
+        function(advance)
+            wait_for(function()
+                local want, have = visible_covers(b)
+                return b.title_bar.title == "Classics (Offline)" and want > 0 and want == have
+            end, 20, function(ok)
+                c.check("offline_copy", ok, b.title_bar.title)
+                c.check("offline_no_wifi_prompt", offline.callback == nil)
+                pause(1, advance)
+            end)
+            return "async"
+        end,
+        function()
+            shot("offline_copy")
+            offline.restore()
+            offline = nil
+            -- Two feeds of the OPDS 2.0 catalog pinned to the list of catalogs
+            local PinManager = require("core.pin_manager")
+            for _, genre in ipairs({ "Mystery", "Science fiction" }) do
+                PinManager.add(p.pinned_feeds, genre,
+                    BASE .. "/opds2/showcase/books?genre=" .. genre:gsub(" ", "+"), classics2)
+            end
+            close_browser(p)
+            b = open_browser()
+        end,
+        function(advance)
+            local kinds = {}
+            for _, item in ipairs(b.item_table) do kinds[#kinds + 1] = tostring(item.kind) end
+            c.check("pins_listed", table.concat(kinds, ","):match("^downloads,pin,pin,catalog") ~= nil,
+                table.concat(kinds, ","))
+            return pause(1, advance)
+        end,
+        function()
+            shot("pinned_feeds")
+            b.onLeftButtonTap()
+            local pressed = false
+            for i = #UIManager._window_stack, 1, -1 do
+                if press_button(UIManager._window_stack[i].widget, "Search all catalogs…") then
+                    pressed = true
+                    break
+                end
+            end
+            local dialog = window_titled("Search all catalogs")
+            c.check("search_all_dialog", pressed and dialog ~= nil)
+            if dialog then
+                dialog:setInputText("Wells")
+                c.check("search_all_pressed", press_button(dialog, "Search", true) == true)
+            end
+        end,
+        function(advance)
+            wait_for(function()
+                return not b._catalog_job and b.catalog_title == "Search: Wells" and #b.item_table > 0
+            end, 60, function(ok)
+                local found = {}
+                for _, item in ipairs(b.item_table) do
+                    found[#found + 1] = tostring(item.text) .. "=" .. tostring(item.mandatory)
+                end
+                c.check("search_all_results", ok and table.concat(found, ";")
+                    == "Classics=2;Classics (OPDS 2.0)=2;Magazines=no search", table.concat(found, ";"))
+                pause(1, advance)
+            end)
+            return "async"
+        end,
+        function()
+            shot("federated_search")
+            close_browser(p)
+            for index = #p.servers, 1, -1 do table.remove(p.servers, index) end
+            for _, saved in ipairs(saved_servers) do table.insert(p.servers, saved) end
+            for index = #p.pinned_feeds, 1, -1 do table.remove(p.pinned_feeds, index) end
+            for _, pin in ipairs(saved_pins) do table.insert(p.pinned_feeds, pin) end
             StateManager.getInstance():setDisplayMode(previous_mode)
             c.finish()
         end,
