@@ -45,6 +45,9 @@ own headers. Add them in the catalog's **Edit** dialog under **Headers**: see
   and re-add entries from their catalog if they need Basic authentication.
 - **Could not save file to: …**: the download folder can't be written to. Choose another folder in the download
   dialog.
+- **Could not create folder: …**: a subfolder from **Download subfolders** can't be made, for example because a
+  file has its name or the card is full or read-only. The book is not saved anywhere else; free some space, or
+  pick other subfolders in **Settings → Downloads → Download subfolders** or the catalog's **Edit** dialog.
 - **A book has no download button**: the catalog lists it without a file KOReader can open, such as an audiobook
   or a book that can only be read in a browser.
 - **Downloads have odd file names**: untick **Use server filenames** in the catalog's **Edit** dialog to name

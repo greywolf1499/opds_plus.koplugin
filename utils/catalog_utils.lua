@@ -31,6 +31,7 @@ function CatalogUtils.buildRootEntry(server)
 		searchable = server.url and server.url:match("%%s") and true or false,
 		sync       = server.sync,
 		stream_sync = server.stream_sync,
+		folder_template = server.folder_template,
 	}
 end
 

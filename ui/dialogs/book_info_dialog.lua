@@ -124,7 +124,7 @@ local function showFormatSelectionDialog(browser, item, downloadable, add_to_que
 					end
 
 					local local_path = DownloadManager.getLocalDownloadPath(
-						browser, filename, dl.filetype, dl.acquisition.href)
+						browser, filename, dl.filetype, dl.acquisition.href, item)
 
 					local description = CatalogUtils.getDescription(item)
 					local metadata = CatalogUtils.getBookMetadata(item)
@@ -482,7 +482,7 @@ function BookInfoDialog.build(browser, item)
 					local filename = browser._custom_filename
 					UIManager:close(browser.book_info_dialog)
 					local local_path = DownloadManager.getLocalDownloadPath(
-						browser, filename, dl.filetype, dl.acquisition.href)
+						browser, filename, dl.filetype, dl.acquisition.href, item)
 					DownloadManager.checkDownloadFile(browser, local_path, dl.acquisition.href,
 						browser.root_catalog_username, browser.root_catalog_password,
 						browser.file_downloaded_callback, {
@@ -510,7 +510,7 @@ function BookInfoDialog.build(browser, item)
 					local filename = browser._custom_filename
 					UIManager:close(browser.book_info_dialog)
 					local local_path = DownloadManager.getLocalDownloadPath(
-						browser, filename, dl.filetype, dl.acquisition.href)
+						browser, filename, dl.filetype, dl.acquisition.href, item)
 					DownloadManager.addToDownloadQueue(browser, {
 						file     = local_path,
 						url      = dl.acquisition.href,
@@ -795,7 +795,8 @@ function BookInfoDialog.showDownloadOptionsDialog(browser, item)
 		},
 	}
 
-	local current_dir = DownloadManager.getCurrentDownloadDir(browser)
+	local downloadable = getDownloadableAcquisitions(item.acquisitions or {}, DownloadManager)
+	local current_dir = DownloadManager.getDownloadFolder(browser, item, downloadable[1] and downloadable[1].filetype)
 
 	browser.options_dialog = ButtonDialog:new {
 		title = T(_("Download Options\n\nFolder: %1\n\nFilename: %2"), BD.dirpath(current_dir), current_filename),

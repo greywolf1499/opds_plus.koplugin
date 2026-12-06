@@ -2,6 +2,7 @@
 -- Extracted from main.lua for better organization and maintainability
 
 local ButtonDialogBuilder = require("utils.button_dialog_builder")
+local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
 local InfoMessage = require("ui/widget/infomessage")
 local SpinWidget = require("ui/widget/spinwidget")
 local UIManager = require("ui/uimanager")
@@ -482,6 +483,19 @@ function SettingsDialogs.showCoverCacheTTLDialog(plugin, on_change)
 	}
 
 	UIManager:show(spin_widget)
+end
+
+--- Show the dialog of the download subfolders of every catalog
+-- @param plugin table Plugin instance
+-- @param on_change function|nil Called after a new template is saved
+function SettingsDialogs.showDownloadFolderTemplateDialog(plugin, on_change)
+	FolderTemplateDialog.show({
+		template = plugin:getSetting("download_folder_template"),
+		on_save = function(template)
+			plugin:saveSetting("download_folder_template", template)
+			changed(on_change)
+		end,
+	})
 end
 
 --- Clear disk cover cache

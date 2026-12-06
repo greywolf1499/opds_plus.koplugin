@@ -94,6 +94,7 @@ describe("SettingsMenu", function()
 			showSizeSelectionMenu = opener("size"),
 			showCoverCacheSizeDialog = opener("cache size"),
 			showCoverCacheTTLDialog = opener("cache ttl"),
+			showDownloadFolderTemplateDialog = opener("download subfolders"),
 		}
 		build()
 	end)
@@ -171,6 +172,7 @@ describe("SettingsMenu", function()
 			info_color = "black",
 			cover_cache_max_mb = 96,
 			cover_cache_ttl_minutes = 30,
+			download_folder_template = "{Author}/[{Series}]",
 		}
 		build()
 		assert.equals("Display mode: Grid", label(find({ "Settings", "Appearance", "Display mode*" })))
@@ -189,6 +191,16 @@ describe("SettingsMenu", function()
 		assert.equals("Cache size: 96 MB", label(find({ "Settings", "Covers", "Cover cache", "Cache size*" })))
 		assert.equals("Cache TTL: 30 min", label(find({ "Settings", "Covers", "Cover cache", "Cache TTL*" })))
 		assert.equals("Default catalog", label(find({ "Settings", "Catalogs", "Default catalog*" })))
+		assert.equals("Download subfolders: Author / Series",
+			label(find({ "Settings", "Downloads", "Download subfolders*" })))
+	end)
+
+	it("says when downloads go to no subfolders", function()
+		for _, template in ipairs({ false, "" }) do
+			plugin.settings = { download_folder_template = template or nil }
+			build()
+			assert.equals("Download subfolders: none", label(find({ "Settings", "Downloads", "Download subfolders*" })))
+		end
 	end)
 
 	it("shows the title font for details while one font is used for both", function()

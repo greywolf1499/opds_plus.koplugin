@@ -47,6 +47,36 @@ information and when saving a new description. Existing downloaded-book descript
 - **Use server filenames** (in a catalog's **Edit** dialog) keeps the server's file name instead of
   "Author - Title".
 
+### Download subfolders
+
+**Downloads → Download subfolders** saves each book in subfolders of the download folder, named after the
+book. It is off by default: books go to the download folder itself. Pick a ready-made layout (**Author**,
+**Author / Series**, **Catalog / Author**, **Catalog / Author / Series**) or **Custom…** to write a template.
+The list shows where *Dune* by Frank Herbert would go with the layout in use.
+
+In the custom editor, **Names** lists what a template can use and **Preview** shows where a book in a series and
+one in none would go:
+
+| Name | Is |
+| --- | --- |
+| `{Catalog}` | the catalog's name |
+| `{Author}`, `{Title}` | the book's author and title |
+| `{Series}`, `{SeriesIndex}` | its series and its number in it (`3`, `2.5`) |
+| `{Language}` | its language, as the catalog gives it (`en`) |
+| `{Format}` | the file type downloaded (`EPUB`, `PDF`) |
+
+- Separate folder levels with `/`, at most 6. A level that comes out empty is left out.
+- A part in `[ ]` is left out when the book has nothing for a name in it: `{Author}/[{Series}]` keeps a book in
+  no series in its author's folder; `{Author}/[{SeriesIndex} - ]{Title}` drops the number and its dash together.
+- Folder names are made safe for FAT and Windows, so a `/` in a title can't add a level, and are cut at 120
+  bytes.
+- A catalog can have its own subfolders: long-press it, tap **Edit**, then **Download subfolders**. **Same as all
+  catalogs** goes back to the setting. Sync uses the catalog's subfolders inside the sync folder.
+- Folders are only made inside a download or sync folder that exists, so an unmounted memory card never gets a
+  folder of the same name on the device.
+- A book in the **Downloads** list, or found by a sync and not downloaded yet, still goes to the folder it was
+  queued for after you change the download or sync folder.
+
 ## Covers
 
 Under **Covers**:

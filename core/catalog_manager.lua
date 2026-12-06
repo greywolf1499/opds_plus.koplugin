@@ -29,7 +29,8 @@ end
 -- @param servers table List of server configurations
 -- @param item_table table Current item table
 -- @param fields table Input fields: [1]=title, [2]=url, [3]=username, [4]=password, [5]=raw_names, [6]=sync,
--- [7]=custom HTTP headers (a list of { name, value }, copied; none when empty or nil), [8]=stream progress sync
+-- [7]=custom HTTP headers (a list of { name, value }, copied; none when empty or nil), [8]=stream progress sync,
+-- [9]=download subfolders (nil for those of all catalogs, "" for none)
 -- @param item table|nil Existing item to update (nil for new)
 -- @param no_refresh boolean Don't refresh item table if true
 -- @return number, number New index, item number for refresh
@@ -44,6 +45,7 @@ function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, 
 		sync      = fields[6],
 		headers   = headers and #headers > 0 and headers or nil,
 		stream_sync = fields[8] == true or nil,
+		folder_template = fields[9],
 	}
 
 	local new_item = CatalogUtils.buildRootEntry(new_server)
@@ -234,6 +236,7 @@ function CatalogManager.exportCatalogs(servers, include_credentials)
 			url = server.url,
 			raw_names = server.raw_names,
 			sync = server.sync,
+			folder_template = server.folder_template,
 		}
 
 		if include_credentials then
@@ -279,6 +282,7 @@ function CatalogManager.importCatalogs(servers, import_data, merge_duplicates)
 					password = catalog.password,
 					raw_names = catalog.raw_names,
 					sync = catalog.sync,
+					folder_template = type(catalog.folder_template) == "string" and catalog.folder_template or nil,
 				})
 				imported = imported + 1
 			end
@@ -367,6 +371,7 @@ function CatalogManager.duplicateCatalog(server, new_title)
 		raw_names = server.raw_names,
 		sync = server.sync,
 		headers = headers and #headers > 0 and headers or nil,
+		folder_template = server.folder_template,
 		last_download = nil, -- Don't copy sync state
 	}
 end

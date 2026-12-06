@@ -84,6 +84,9 @@ function M.new()
 		getInputText = function(self)
 			return self.typed or self.input or ""
 		end,
+		setInputText = function(self, text)
+			self.typed = text
+		end,
 		onShowKeyboard = function(self)
 			self.keyboard_shown = true
 		end,

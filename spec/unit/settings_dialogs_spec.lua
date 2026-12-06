@@ -129,4 +129,21 @@ describe("SettingsDialogs", function()
 		end)
 		assert.equals(64, plugin.settings.cover_cache_max_mb)
 	end)
+
+	it("reports the download subfolders, starting from the saved ones", function()
+		plugin.settings.download_folder_template = "{Author}"
+		SettingsDialogs.showDownloadFolderTemplateDialog(plugin, on_change)
+		local list = ui:last()
+		assert.equals("ButtonDialog", list.kind)
+
+		assert.has_error(function()
+			tap("Same as all catalogs")
+		end)
+		tap("✓ Author")
+		SettingsDialogs.showDownloadFolderTemplateDialog(plugin, on_change)
+		tap("Author / Series")
+
+		assert.equals("{Author}/[{Series}]", plugin.settings.download_folder_template)
+		assert.equals(2, changes)
+	end)
 end)

@@ -299,6 +299,7 @@ function OPDSBrowser:updateCatalog(item_url, paths_updated, options)
             self.root_catalog_password = options.root.password
             self.root_catalog_raw_names = options.root.raw_names
             self.root_catalog_stream_sync = options.root.stream_sync
+            self.root_catalog_folder_template = options.root.folder_template
         end
         self.catalog_title = options.title or self.catalog_title
         NavigationHandler.applyCatalog(packet.items, packet.facets, packet.search, item_url, self, paths_updated)
@@ -337,8 +338,8 @@ function OPDSBrowser:getCurrentDownloadDir()
     return DownloadManager.getCurrentDownloadDir(self)
 end
 
-function OPDSBrowser:getLocalDownloadPath(filename, filetype, remote_url)
-    return DownloadManager.getLocalDownloadPath(self, filename, filetype, remote_url)
+function OPDSBrowser:getLocalDownloadPath(filename, filetype, remote_url, item)
+    return DownloadManager.getLocalDownloadPath(self, filename, filetype, remote_url, item)
 end
 
 -- Menu action on item tap (Download a book / Show subcatalog / Search in catalog)
@@ -393,6 +394,7 @@ function OPDSBrowser:openCatalog(item)
                 self.root_catalog_password = item.password
                 self.root_catalog_raw_names = item.raw_names
                 self.root_catalog_stream_sync = item.stream_sync
+                self.root_catalog_folder_template = item.folder_template
             end
             self:searchCatalog(item.url)
         end
