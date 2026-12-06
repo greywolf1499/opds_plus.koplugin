@@ -65,6 +65,34 @@ function FileUtils.fixUtf8(filename, replacement)
 	return util.fixUtf8(filename, replacement or "_")
 end
 
+--- The absolute form of a path, without doubled slashes, "." components or a trailing slash.
+-- KOReader on a Kindle or a Kobo runs from its own folder: its data dir is "." and plugin paths are relative
+-- to the working directory. ".." components are kept, for the caller to refuse.
+-- @param path string
+-- @param cwd string|nil Absolute working directory, to resolve a relative path against
+-- @return string|nil nil without a path, or for a relative one without an absolute cwd
+function FileUtils.absolutePath(path, cwd)
+	if type(path) ~= "string" or path == "" then
+		return nil
+	end
+	if path:sub(1, 1) ~= "/" then
+		if type(cwd) ~= "string" or cwd:sub(1, 1) ~= "/" then
+			return nil
+		end
+		path = cwd .. "/" .. path
+	end
+	path = path:gsub("/+", "/")
+	local replaced
+	repeat
+		path, replaced = path:gsub("/%./", "/")
+	until replaced == 0
+	path = path:gsub("/%.$", "/")
+	if #path > 1 then
+		path = path:gsub("/$", "")
+	end
+	return path
+end
+
 --- Check a path before removing a tree from it
 -- @param path any
 -- @return string|nil The path without trailing slashes

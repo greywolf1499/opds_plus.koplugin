@@ -4,7 +4,9 @@ local ui_stub = require("support.ui")
 
 describe("UpdateDialog", function()
 	local UpdateDialog, OtaUpdater, ui, network, plugin, updater, restarts, socketutil
-	local E
+	local E, real_new_updater, datastorage, data_root
+	-- What lfs.currentdir() answers; nil asks the real lfs
+	local cwd
 
 	local RELEASE = { version = "1.4.0", notes = "Fixes", html_url = "https://github.com/x/releases/tag/v1.4.0" }
 
@@ -75,11 +77,23 @@ describe("UpdateDialog", function()
 			self.callback = callback
 		end
 		socketutil = socketutil_stub.new()
+		cwd = nil
+		data_root = helper.tmpdir()
+		datastorage = require("support.datastorage").new(data_root)
+		local real_lfs = require("lfs")
 		local stubs = {
 			["ui/network/manager"] = network,
 			["ui/widget/notification"] = ui.InfoMessage,
 			["socketutil"] = socketutil,
-			["datastorage"] = require("support.datastorage").new(helper.tmpdir()),
+			["datastorage"] = datastorage,
+			["libs/libkoreader-lfs"] = setmetatable({
+				currentdir = function()
+					if cwd ~= nil then
+						return cwd or nil
+					end
+					return real_lfs.currentdir()
+				end,
+			}, { __index = real_lfs }),
 			["apps/filemanager/filemanagerconverter"] = { mdToHtml = function() return "" end },
 		}
 		for name, value in pairs(ui.stubs) do
@@ -104,6 +118,7 @@ describe("UpdateDialog", function()
 		E = OtaUpdater.Errors
 		plugin = fake_plugin()
 		updater = fake_updater()
+		real_new_updater = UpdateDialog.newUpdater
 		UpdateDialog.newUpdater = function()
 			return updater
 		end
@@ -466,6 +481,68 @@ describe("UpdateDialog", function()
 			ui:last().ok_callback()
 			assert.equal(1, #updater:called("rollback"))
 			assert.equal(1, #restarts)
+		end)
+	end)
+
+	describe("newUpdater", function()
+		it("resolves the relative paths of a portable install (Kindle, Kobo) against the working directory", function()
+			-- KOReader runs there from its own folder: its data dir is "." and plugin paths are relative
+			cwd = data_root
+			function datastorage:getDataDir()
+				return "."
+			end
+			plugin.path = "plugins/opds_plus.koplugin"
+			local ota, err = real_new_updater(plugin)
+			assert.is_nil(err)
+			assert.equal(data_root .. "/plugins/opds_plus.koplugin", ota.plugin_dir)
+			assert.equal(data_root .. "/plugins/opds_plus.koplugin.new", ota.staging_dir)
+			assert.equal(data_root .. "/plugins/opds_plus.koplugin.bak", ota.backup_dir)
+			assert.equal(data_root .. "/cache/opds_plus.koplugin.zip", ota.download_path)
+		end)
+
+		it("keeps the absolute paths of a desktop or Android install", function()
+			cwd = "/somewhere/else"
+			plugin.path = data_root .. "/plugins/opds_plus.koplugin/"
+			local ota = assert(real_new_updater(plugin))
+			assert.equal(data_root .. "/plugins/opds_plus.koplugin", ota.plugin_dir)
+			assert.equal(data_root .. "/cache/opds_plus.koplugin.zip", ota.download_path)
+		end)
+
+		it("still refuses a path outside the plugins folder, or no working directory to resolve against", function()
+			cwd = data_root
+			plugin.path = "../opds_plus.koplugin"
+			local ota, err = real_new_updater(plugin)
+			assert.is_nil(ota)
+			assert.equal(E.BAD_INSTALL_PATH, err)
+
+			cwd = false
+			plugin.path = "plugins/opds_plus.koplugin"
+			ota, err = real_new_updater(plugin)
+			assert.is_nil(ota)
+			assert.equal(E.BAD_INSTALL_PATH, err)
+		end)
+
+		it("finds the backup and the leftovers of a portable install, inside its plugins and cache folders", function()
+			cwd = data_root
+			function datastorage:getDataDir()
+				return "."
+			end
+			plugin.path = "plugins/opds_plus.koplugin"
+			UpdateDialog.newUpdater = real_new_updater
+			local fs = helper.fs
+			fs.write(data_root .. "/plugins/opds_plus.koplugin/_meta.lua", "return {}\n")
+			assert.is_false(UpdateDialog.hasBackup(plugin))
+			fs.write(data_root .. "/plugins/opds_plus.koplugin.bak/_meta.lua", "return {}\n")
+			assert.is_true(UpdateDialog.hasBackup(plugin))
+
+			fs.write(data_root .. "/plugins/opds_plus.koplugin.new/main.lua", "return {}\n")
+			fs.write(data_root .. "/cache/opds_plus.koplugin.zip", "zip")
+			UpdateDialog.cleanupLeftovers(plugin)
+			local lfs = require("lfs")
+			assert.is_nil(lfs.symlinkattributes(data_root .. "/plugins/opds_plus.koplugin.new", "mode"))
+			assert.is_nil(lfs.symlinkattributes(data_root .. "/cache/opds_plus.koplugin.zip", "mode"))
+			assert.equal("file", lfs.attributes(data_root .. "/plugins/opds_plus.koplugin/_meta.lua", "mode"))
+			assert.equal("file", lfs.attributes(data_root .. "/plugins/opds_plus.koplugin.bak/_meta.lua", "mode"))
 		end)
 	end)
 

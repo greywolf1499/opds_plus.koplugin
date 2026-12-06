@@ -115,6 +115,13 @@ local function start()
 	end
 
 	local plugin_dir = plugin.path
+	if os.getenv("OTA_E2E_PORTABLE") == "1" then
+		-- KOReader laid out as on an e-reader: the plugin path is relative to the working directory (#142)
+		check("portable install: data dir is .", require("datastorage"):getDataDir() == ".",
+			require("datastorage"):getDataDir())
+		check("portable install: plugin path is relative", plugin_dir:sub(1, 1) ~= "/", plugin_dir)
+		plugin_dir = lfs.currentdir() .. "/" .. plugin_dir:gsub("^%./", "")
+	end
 	local backup_dir = plugin_dir .. ".bak"
 	local staging_dir = plugin_dir .. ".new"
 	assert(plugin_dir:sub(1, #WORK + 1) == WORK .. "/", "plugin is not inside the work dir: " .. plugin_dir)
