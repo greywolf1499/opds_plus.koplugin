@@ -63,6 +63,31 @@ its row in a catalog without covers. Its details start with **Open**, which clos
   mounted is kept.
 - **Downloads → Mark downloaded books** (on by default) turns the marks off. **Open** is still offered.
 
+### Many books at once
+
+In a catalog page with books, the menu at the top left offers **Download all books…** and **Select books…**.
+
+- **Download all books…** takes every book of the page. In a catalog with more pages, only the books loaded so
+  far are included, and the confirmation says so.
+- **Select books…** puts a box on each cover (and ☐ at the end of each row without covers). Tapping or
+  long-pressing a book ticks it instead of opening it, and the title counts the books selected. The menu then
+  offers **Download selected**, **Select all**, **Select none** and **Exit selection**. Back, or opening another
+  catalog, ends the selection. A long-press on a book starts selecting too, with that book ticked.
+
+Before anything is fetched, OPDS Plus says how many books go to which folder:
+
+- When the books come in more than one format, a button per format shows how many books have it. A book without
+  the format picked gets its first one.
+- Books already on the device are left out. **Include the books on the device** downloads them again, replacing
+  the files.
+- A book with no format KOReader can open is left out, and counted.
+
+**Download** fetches the books one after the other, with their metadata and subfolders, like a single download.
+Tap the message to stop: the book being fetched is written to a partial file first, so stopping halfway leaves
+nothing behind. The summary counts the books downloaded and those that could not be, which it offers to add to
+**Downloads**. **Add to Downloads** queues the books instead, each for its own catalog and folder, so you can fetch
+them later from the **Downloads** list.
+
 ### Download subfolders
 
 **Downloads → Download subfolders** saves each book in subfolders of the download folder, named after the

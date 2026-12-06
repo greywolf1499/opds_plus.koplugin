@@ -13,6 +13,7 @@ local _ = require("gettext")
 local T = ffiUtil.template
 
 local Constants = require("models.constants")
+local BatchDownload = require("ui.batch_download")
 local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
 local HttpClient = require("services.http_client")
 local RequestHeaders = require("utils.request_headers")
@@ -20,6 +21,31 @@ local StateManager = require("core.state_manager")
 local UrlUtils = require("utils.url_utils")
 
 local OPDSMenuBuilder = {}
+
+-- Download all books / Select books, for a catalog with books in it
+-- @param close function Closes the menu
+local function addBatchButtons(buttons, browser, close)
+	if not BatchDownload.hasBooks(browser.item_table) then
+		return
+	end
+	table.insert(buttons, { {
+		text = Constants.ICONS.DOWNLOAD .. " " .. _("Download all books…"),
+		callback = function()
+			close()
+			browser:downloadAll()
+		end,
+		align = "left",
+	} })
+	table.insert(buttons, { {
+		text = Constants.ICONS.SELECT .. " " .. _("Select books…"),
+		callback = function()
+			close()
+			browser:startSelection()
+		end,
+		align = "left",
+	} })
+	table.insert(buttons, {})
+end
 
 -- Build the main OPDS menu (shown at root level)
 -- @param browser table OPDSBrowser instance
@@ -119,6 +145,10 @@ function OPDSMenuBuilder.buildFacetMenu(browser, catalog_url, has_covers)
 		table.insert(buttons, {})
 	end
 
+	addBatchButtons(buttons, browser, function()
+		UIManager:close(dialog)
+	end)
+
 	-- Add sub-catalog to bookmarks option
 	table.insert(buttons, { {
 		text = Constants.ICONS.ADD_CATALOG .. " " .. _("Add catalog"),
@@ -211,6 +241,10 @@ function OPDSMenuBuilder.buildCatalogMenu(browser, catalog_url, has_covers)
 		} })
 		table.insert(buttons, {})
 	end
+
+	addBatchButtons(buttons, browser, function()
+		UIManager:close(dialog)
+	end)
 
 	-- Add sub-catalog option
 	table.insert(buttons, { {

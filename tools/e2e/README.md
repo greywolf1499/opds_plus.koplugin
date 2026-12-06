@@ -190,6 +190,21 @@ restores it, that deleting the file outside the plugin removes it, and that **Re
 stream with a last-read page. `delsettings` also checks that **Delete plugin settings** removes the ledger and
 its backup, and that a save still pending afterwards does not write them back.
 
+### Many books at once
+
+```bash
+HARNESS_KEEP=1 tools/e2e/catalog/run.sh batch
+```
+
+`batch` opens the series feed of the mock library in Grid View and checks that its menu offers **Download all
+books…** and **Select books…**. Selecting puts an empty box on each book's cover and changes the title. A tap on
+one book and a long-press on another tick their boxes (in List View too) instead of opening the book details.
+**Download selected (2)…** shows the confirmation. **Download** then fetches the two real EPUBs in subprocesses
+with Trapper's progress message, which ends the selection. The scenario checks the summary, that only those two
+files were written and no `.part` file is left, and that both get the ✓ mark. **Download all books…** then leaves
+the two out, and **Add to Downloads** queues the rest. Shots: `batch_select`, `batch_select_list` and
+`batch_confirm`.
+
 ### Authentication discovery
 
 ```bash

@@ -24,6 +24,7 @@ local OPDSMenuBuilder = require("ui.dialogs.menu_builder")
 -- Import the download manager
 local DownloadManager = require("core.download_manager")
 local DownloadDialogBuilder = require("ui.dialogs.download_builder")
+local BatchDownload = require("ui.batch_download")
 
 -- Import the book info dialog
 local BookInfoDialog = require("ui.dialogs.book_info_dialog")
@@ -81,6 +82,7 @@ local OPDSBrowser = OPDSCoverMenu:extend {
 
 function OPDSBrowser:init()
     self:cancelCatalogLoad()
+    self.selection = nil
     -- Every browser shares the same live list of catalogs, which holds their custom HTTP headers
     HttpClient.setCatalogs(self.servers)
     self.item_table = self:genItemTableFromRoot()
@@ -102,6 +104,10 @@ function OPDSBrowser:init()
 end
 
 function OPDSBrowser:onBack()
+    if self.selection then
+        BatchDownload.finish(self)
+        return true
+    end
     if self.paths and #self.paths > 0 then
         return self:onReturn()
     end
@@ -270,6 +276,7 @@ end
 
 function OPDSBrowser:onCloseWidget()
     self:cancelCatalogLoad()
+    BatchDownload.finish(self, true)
     return OPDSCoverMenu.onCloseWidget(self)
 end
 
@@ -289,6 +296,7 @@ end
 function OPDSBrowser:updateCatalog(item_url, paths_updated, options)
     options = options or {}
     local context = options.context or BrowserContext.fromBrowser(self)
+    BatchDownload.finish(self)
     return self:loadCatalog(item_url, context, function(packet)
         if not packet or (#packet.items == 0 and not packet.facets and not packet.search) then return end
         if options.paths then self.paths = options.paths end
@@ -345,6 +353,10 @@ end
 -- Menu action on item tap (Download a book / Show subcatalog / Search in catalog)
 function OPDSBrowser:onMenuSelect(item)
     self:cancelCatalogLoad()
+    if self.selection then
+        BatchDownload.toggle(self, item)
+        return true
+    end
     if item.acquisitions then
         for i = #item.acquisitions, 1, -1 do
             if item.acquisitions[i].href and not item.acquisitions[i].type then
@@ -421,9 +433,19 @@ function OPDSBrowser:openDefaultCatalog()
     end
 end
 
--- Menu action on item long-press (dialog Edit / Delete catalog)
+-- Menu action on item long-press: select books in a catalog, or edit / delete a catalog of the root list
 function OPDSBrowser:onMenuHold(item)
-    if #self.paths > 0 or item.idx == 1 then return true end -- not root list or Downloads item
+    if #self.paths > 0 then
+        if BatchDownload.isBook(item) then
+            if self.selection then
+                BatchDownload.toggle(self, item)
+            else
+                BatchDownload.start(self, item)
+            end
+        end
+        return true
+    end
+    if item.idx == 1 then return true end -- Downloads item
     local dialog
     dialog = ButtonDialog:new {
         title = item.text,
@@ -482,6 +504,10 @@ end
 
 -- Menu action on return-arrow tap (go to one-level upper catalog)
 function OPDSBrowser:onReturn()
+    if self.selection then
+        BatchDownload.finish(self)
+        return true
+    end
     if self._catalog_job then
         self:cancelCatalogLoad()
         return true
@@ -647,12 +673,43 @@ function OPDSBrowser:refreshDownloaded()
     self._downloaded_refresh_pending = true
     UIManager:nextTick(function()
         self._downloaded_refresh_pending = nil
-        if not UIManager:isWidgetShown(self) or not self.perpage or #(self.item_table or {}) == 0 then
-            return
+        if UIManager:isWidgetShown(self) then
+            self:refreshPage()
         end
-        local itemnumber = self:getFocusedItemNumber()
-        self:updateItems(math.max(1, itemnumber - ((self.page or 1) - 1) * self.perpage))
     end)
+end
+
+--- Redraws the page, keeping the focus where it is
+function OPDSBrowser:refreshPage()
+    if not self.perpage or #(self.item_table or {}) == 0 then
+        return
+    end
+    local itemnumber = self:getFocusedItemNumber()
+    self:updateItems(math.max(1, itemnumber - ((self.page or 1) - 1) * self.perpage))
+end
+
+-- While books are selected, the title says how many
+function OPDSBrowser:switchItemTable(new_title, ...)
+    if self.selection and new_title then
+        new_title = BatchDownload.title(self)
+    end
+    return OPDSCoverMenu.switchItemTable(self, new_title, ...)
+end
+
+--- While books are selected: true for a selected book, false for one that is not; nil otherwise
+function OPDSBrowser:selectionMark(item)
+    return BatchDownload.mark(self, item)
+end
+
+--- Offers to download all the books loaded of the catalog
+function OPDSBrowser:downloadAll()
+    local hrefs = self.item_table and self.item_table.hrefs
+    BatchDownload.confirm(self, self.item_table, { partial = hrefs ~= nil and hrefs.next ~= nil })
+end
+
+--- Starts selecting books of the catalog to download
+function OPDSBrowser:startSelection()
+    BatchDownload.start(self)
 end
 
 --- Closes the catalog and opens a book that is on the device

@@ -905,6 +905,71 @@ describe("DownloadManager", function()
 				assert.equals(BODY, fs.read(target))
 			end)
 		end)
+
+		describe("into a partial file", function()
+			it("moves the book into place only once all of it arrived", function()
+				local partial_seen
+				http:on(URL, function()
+					partial_seen = fs.exists(target .. ".part") and not fs.exists(target)
+					return { code = 200, body = BODY }
+				end)
+
+				assert.is_true(DownloadManager.downloadFile(browser, target, URL, nil, nil, nil, { partial = true }))
+
+				assert.is_true(partial_seen)
+				assert.equals(BODY, fs.read(target))
+				assert.is_false(fs.exists(target .. ".part"))
+			end)
+
+			it("replaces the copy on the device when the new one is complete", function()
+				assert(fs.write(target, "old copy"))
+				http:on(URL, { code = 200, body = BODY })
+
+				assert.is_true(DownloadManager.downloadFile(browser, target, URL, nil, nil, nil, { partial = true }))
+
+				assert.equals(BODY, fs.read(target))
+			end)
+
+			it("keeps the copy on the device when the new one fails", function()
+				assert(fs.write(target, "old copy"))
+				http:on(URL, { code = 500, status = "HTTP/1.1 500 Internal Server Error" })
+
+				assert.is_false(DownloadManager.downloadFile(browser, target, URL, nil, nil, nil, { partial = true }))
+
+				assert.equals("old copy", fs.read(target))
+				assert.is_false(fs.exists(target .. ".part"))
+			end)
+
+			it("writes to the partial file it is given, also after a redirect", function()
+				local MIRROR = "https://mirror.example.net/dune.epub"
+				local partial = dir .. "/download.part"
+				http:on(URL, { code = 302, headers = { Location = MIRROR }, body = "<html>moved</html>" })
+				http:on(MIRROR, function()
+					assert.equals("", fs.read(partial))
+					return { code = 200, body = BODY }
+				end)
+
+				assert.is_true(DownloadManager.downloadFile(browser, target, URL, nil, nil, nil, { partial = partial }))
+
+				assert.equals(BODY, fs.read(target))
+				assert.is_false(fs.exists(partial))
+			end)
+
+			it("saves the catalog's description in the book once it is in place", function()
+				http:on(URL, { code = 200, body = BODY })
+				local opened
+				registry.open_document = function(file)
+					opened = file
+					return book_document({ title = "Dune" })
+				end
+
+				DownloadManager.downloadFile(browser, target, URL, nil, nil, nil,
+					{ partial = true, description = "A desert planet." })
+
+				assert.equals(target, opened)
+				assert.same({ description = "A desert planet." }, doc_settings.saved[target].custom_props)
+			end)
+		end)
 	end)
 
 	describe("checkDownloadFile", function()
@@ -1602,6 +1667,420 @@ describe("DownloadManager", function()
 			assert.equals(0, #same_table)
 			assert.is_true(browser.download_list_updated)
 			assert.equals(1, state.dirty)
+		end)
+	end)
+
+	describe("many books at once", function()
+		local LocalLibrary, browser, books_dir, refreshed
+		local MIRROR = "https://mirror.example.net"
+
+		local function epub(title)
+			return { href = HOST .. "/download/" .. title .. ".epub", type = "application/epub+zip" }
+		end
+
+		local function pdf(title)
+			return { href = HOST .. "/download/" .. title .. ".pdf", type = "application/pdf" }
+		end
+
+		-- A book of the feed by Ann Author; `links` are its acquisition links, an EPUB by default
+		local function book(title, links, fields)
+			local item = {
+				id = "urn:book:" .. title,
+				title = title,
+				author = "Ann Author",
+				acquisitions = links or { epub(title) },
+			}
+			for key, value in pairs(fields or {}) do
+				item[key] = value
+			end
+			return item
+		end
+
+		local function path_of(title, filetype)
+			return books_dir .. "/Ann Author - " .. title .. "." .. (filetype or "epub")
+		end
+
+		-- The server answers for each of the books with a file of its own
+		local function serve(...)
+			for _, item in ipairs({ ... }) do
+				for _, link in ipairs(item.acquisitions) do
+					http:on(link.href, { code = 200, body = "contents of " .. item.title })
+				end
+			end
+		end
+
+		local function filetypes(plan)
+			local list = {}
+			for _, planned in ipairs(plan.entries) do
+				list[#list + 1] = planned.filetype
+			end
+			return list
+		end
+
+		before_each(function()
+			LocalLibrary = require("services.local_library_index")
+			LocalLibrary.open(dir .. "/opdsplus_library.lua")
+			books_dir = dir .. "/books"
+			reader_settings.download_dir = books_dir
+			assert(fs.mkdirs(books_dir))
+			refreshed = 0
+			browser = new_browser({
+				root_catalog_title = "Library",
+				root_catalog_username = "ann",
+				root_catalog_password = "pw",
+				getFileName = function(self, item)
+					if self.root_catalog_raw_names then
+						return nil
+					end
+					return item.author .. " - " .. item.title
+				end,
+				refreshDownloaded = function()
+					refreshed = refreshed + 1
+				end,
+			})
+		end)
+
+		describe("planBatch", function()
+			it("plans every book of the list in order, with what the catalog says of it", function()
+				local dune = book("Dune", nil, { content = "A desert planet.", series = "Dune", series_index = "1" })
+				local shelf = { title = "Shelf", url = HOST .. "/shelf" }
+				local emma = book("Emma")
+
+				local plan = DownloadManager.planBatch(browser, { dune, shelf, emma })
+
+				assert.equals(2, plan.books)
+				assert.equals(2, #plan.entries)
+				assert.same({
+					title = "Dune",
+					file = path_of("Dune"),
+					folder = books_dir,
+					filetype = "epub",
+					url = HOST .. "/download/Dune.epub",
+					info = "A desert planet.",
+					metadata = { series = "Dune", series_index = "1" },
+					catalog = "Library",
+					username = "ann",
+					password = "pw",
+					library_id = DownloadManager.bookId(browser, dune),
+					basic_auth_origin = HOST .. ":443",
+					base_dir = books_dir,
+				}, plan.entries[1])
+				assert.equals(path_of("Emma"), plan.entries[2].file)
+				assert.same({}, http.requests)
+			end)
+
+			it("routes each book into the subfolders of the template", function()
+				browser.settings.download_folder_template = "{Catalog}/{Author}"
+
+				local plan = DownloadManager.planBatch(browser, { book("Dune") })
+
+				assert.equals(books_dir .. "/Library/Ann Author", plan.entries[1].folder)
+				assert.equals(books_dir .. "/Library/Ann Author/Ann Author - Dune.epub", plan.entries[1].file)
+			end)
+
+			it("takes the format most books have, or the one asked for, and another one for a book without it", function()
+				local items = {
+					book("A", { epub("A"), pdf("A") }),
+					book("B", { pdf("B") }),
+					book("C", { epub("C") }),
+					book("D", { epub("D") }),
+				}
+
+				local plan = DownloadManager.planBatch(browser, items)
+
+				assert.equals("epub", plan.filetype)
+				assert.same({ { filetype = "epub", books = 3 }, { filetype = "pdf", books = 2 } }, plan.filetypes)
+				assert.same({ "epub", "pdf", "epub", "epub" }, filetypes(plan))
+				assert.equals(path_of("B", "pdf"), plan.entries[2].file)
+
+				plan = DownloadManager.planBatch(browser, items, { filetype = "pdf" })
+
+				assert.equals("pdf", plan.filetype)
+				assert.same({ "pdf", "pdf", "epub", "epub" }, filetypes(plan))
+				assert.equals(HOST .. "/download/A.pdf", plan.entries[1].url)
+			end)
+
+			it("breaks a tie by the format the list offers first, and ignores a format no book has", function()
+				local items = { book("A", { pdf("A"), epub("A") }), book("B", { epub("B"), pdf("B") }) }
+
+				local plan = DownloadManager.planBatch(browser, items, { filetype = "cbz" })
+
+				assert.equals("pdf", plan.filetype)
+				assert.same({ "pdf", "pdf" }, filetypes(plan))
+			end)
+
+			it("leaves out the books on the device and counts them, unless asked to include them", function()
+				local dune, emma = book("Dune"), book("Emma")
+				assert(fs.write(path_of("Dune"), "already here"))
+
+				local plan = DownloadManager.planBatch(browser, { dune, emma })
+
+				assert.equals(1, plan.downloaded)
+				assert.equals(1, plan.skipped)
+				assert.equals(1, #plan.entries)
+				assert.equals("Emma", plan.entries[1].title)
+
+				plan = DownloadManager.planBatch(browser, { dune, emma }, { include_downloaded = true })
+
+				assert.equals(1, plan.downloaded)
+				assert.equals(0, plan.skipped)
+				assert.equals(2, #plan.entries)
+				assert.is_true(plan.entries[1].overwrite)
+				assert.is_nil(plan.entries[2].overwrite)
+			end)
+
+			it("counts the books it can't download: streams, loans and formats KOReader can't open", function()
+				local items = {
+					book("Streamed", { { href = HOST .. "/stream/{pageNumber}", type = "image/jpeg", count = 12 } }),
+					book("Lent", { { href = HOST .. "/borrow/1", type = "borrow" } }),
+					book("Zipped", { { href = HOST .. "/download/1", type = "application/zip" } }),
+				}
+
+				local plan = DownloadManager.planBatch(browser, items)
+
+				assert.equals(3, plan.books)
+				assert.equals(3, plan.unavailable)
+				assert.same({}, plan.entries)
+				assert.same({}, plan.filetypes)
+			end)
+
+			it("plans a book once when two entries share its download or its file", function()
+				local items = {
+					book("Dune"),
+					book("Dune again", { epub("Dune") }),
+					book("Emma"),
+					book("Emma", { { href = MIRROR .. "/emma.epub", type = "application/epub+zip" } }),
+				}
+
+				local plan = DownloadManager.planBatch(browser, items)
+
+				assert.same({ "Dune", "Emma" }, { plan.entries[1].title, plan.entries[2].title })
+				assert.equals(2, #plan.entries)
+			end)
+
+			it("leaves the name of each file to the server in a catalog that keeps the server's names", function()
+				browser.root_catalog_raw_names = true
+
+				local plan = DownloadManager.planBatch(browser, { book("Dune") })
+
+				assert.is_nil(plan.entries[1].file)
+				assert.equals(books_dir, plan.entries[1].folder)
+				assert.equals("epub", plan.entries[1].filetype)
+				assert.same({}, http.requests)
+			end)
+		end)
+
+		describe("downloadBatch", function()
+			local function progress(index, count, title)
+				return "Downloading book " .. index .. " of " .. count .. "… (tap to cancel)\n\n" .. title
+			end
+
+			it("downloads one book after the other, shows how far it got and records them", function()
+				local dune, emma = book("Dune"), book("Emma")
+				serve(dune, emma)
+				local plan = DownloadManager.planBatch(browser, { dune, emma })
+
+				local result = DownloadManager.downloadBatch(browser, plan.entries)
+
+				assert.equals("contents of Dune", fs.read(path_of("Dune")))
+				assert.equals("contents of Emma", fs.read(path_of("Emma")))
+				assert.is_false(fs.exists(path_of("Dune") .. ".part"))
+				assert.same({ progress(1, 2, "Dune"), progress(2, 2, "Emma"), "2 books downloaded" }, ui:texts())
+				-- Each message of progress is closed, the last one too
+				assert.equals(ui.shown[1], ui.closed[1])
+				assert.equals(ui.shown[2], ui.closed[2])
+				assert.equals(2, #result.downloaded)
+				assert.equals(path_of("Dune"), LocalLibrary.find(DownloadManager.bookId(browser, dune)))
+				assert.equals(path_of("Emma"), LocalLibrary.find(nil, { HOST .. "/download/Emma.epub" }))
+				assert.is_true(fs.exists(dir .. "/opdsplus_library.lua"))
+				assert.equals(1, refreshed)
+			end)
+
+			it("saves what the catalog says of each book with it", function()
+				local dune = book("Dune", nil, { content = "A desert planet.", language = "en" })
+				serve(dune)
+				registry.open_document = function()
+					return book_document({ title = "Dune" })
+				end
+
+				DownloadManager.downloadBatch(browser, DownloadManager.planBatch(browser, { dune }).entries)
+
+				assert.same({ description = "A desert planet.", language = "en" },
+					doc_settings.saved[path_of("Dune")].custom_props)
+			end)
+
+			it("sends the catalog's credentials to its own server only", function()
+				local dune = book("Dune")
+				local emma = book("Emma", { { href = MIRROR .. "/emma.epub", type = "application/epub+zip" } })
+				serve(dune, emma)
+
+				DownloadManager.downloadBatch(browser, DownloadManager.planBatch(browser, { dune, emma }).entries)
+
+				assert.equals("ann", http.requests[1].user)
+				assert.equals("pw", http.requests[1].password)
+				assert.equals(MIRROR .. "/emma.epub", http.requests[2].url)
+				assert.is_nil(http.requests[2].user)
+				assert.is_nil(http.requests[2].password)
+			end)
+
+			it("leaves a file that turned up since the plan alone, and records it", function()
+				local dune, emma = book("Dune"), book("Emma")
+				serve(dune, emma)
+				local plan = DownloadManager.planBatch(browser, { dune, emma })
+				assert(fs.write(path_of("Dune"), "already here"))
+
+				DownloadManager.downloadBatch(browser, plan.entries)
+
+				assert.equals("already here", fs.read(path_of("Dune")))
+				assert.equals(1, #http.requests)
+				assert.equals("1 book downloaded\n1 book was on the device already", ui:last().text)
+				assert.equals(path_of("Dune"), LocalLibrary.find(DownloadManager.bookId(browser, dune)))
+			end)
+
+			it("replaces the books on the device it was asked to download again", function()
+				local dune = book("Dune")
+				serve(dune)
+				assert(fs.write(path_of("Dune"), "old copy"))
+				local plan = DownloadManager.planBatch(browser, { dune }, { include_downloaded = true })
+
+				DownloadManager.downloadBatch(browser, plan.entries)
+
+				assert.equals("contents of Dune", fs.read(path_of("Dune")))
+				assert.equals("1 book downloaded", ui:last().text)
+			end)
+
+			it("says which books failed and offers to add them to Downloads", function()
+				local dune, emma = book("Dune"), book("Emma")
+				serve(dune)
+				http:on(HOST .. "/download/Emma.epub", { code = 500, status = "HTTP/1.1 500 Internal Server Error" })
+				local plan = DownloadManager.planBatch(browser, { dune, emma })
+
+				local result = DownloadManager.downloadBatch(browser, plan.entries)
+
+				assert.is_false(fs.exists(path_of("Emma")))
+				assert.is_false(fs.exists(path_of("Emma") .. ".part"))
+				assert.equals(1, #result.failed)
+				local summary = ui:last()
+				assert.equals("ConfirmBox", summary.kind)
+				assert.equals("1 book downloaded\n1 book could not be downloaded", summary.text)
+				assert.equals("Add to Downloads", summary.ok_text)
+				assert.is_nil(LocalLibrary.find(DownloadManager.bookId(browser, emma)))
+
+				summary.ok_callback()
+
+				assert.equals(1, #browser.downloads)
+				assert.equals(path_of("Emma"), browser.downloads[1].file)
+				assert.equals(HOST .. "/download/Emma.epub", browser.downloads[1].url)
+				assert.equals("1 book added to Downloads", ui:last().text)
+			end)
+
+			it("stops at the book the user cancels and removes what arrived of it", function()
+				local a, b, c = book("A"), book("B"), book("C")
+				serve(a, b, c)
+				local plan = DownloadManager.planBatch(browser, { a, b, c })
+				local run, real = 0, ui.Trapper.dismissableRunInSubprocess
+				ui.Trapper.dismissableRunInSubprocess = function(self, work, widget)
+					run = run + 1
+					if run == 2 then
+						-- The user taps while the second book is on its way
+						assert(fs.write(path_of("B") .. ".part", "half of B"))
+						return false
+					end
+					return real(self, work, widget)
+				end
+
+				local result = DownloadManager.downloadBatch(browser, plan.entries)
+
+				assert.is_true(result.cancelled)
+				assert.equals("contents of A", fs.read(path_of("A")))
+				assert.is_false(fs.exists(path_of("B") .. ".part"))
+				assert.is_false(fs.exists(path_of("B")))
+				assert.equals(1, #http.requests)
+				assert.equals("Download cancelled.\n1 book downloaded", ui:last().text)
+				assert.equals(path_of("A"), LocalLibrary.find(DownloadManager.bookId(browser, a)))
+				assert.is_nil(LocalLibrary.find(DownloadManager.bookId(browser, b)))
+			end)
+
+			it("counts a book that arrived just as the user cancelled", function()
+				local dune, emma = book("Dune"), book("Emma")
+				serve(dune, emma)
+				local plan = DownloadManager.planBatch(browser, { dune, emma })
+				ui.interrupted = true
+
+				DownloadManager.downloadBatch(browser, plan.entries)
+
+				assert.equals(path_of("Dune"), LocalLibrary.find(DownloadManager.bookId(browser, dune)))
+				assert.equals(1, #http.requests)
+				assert.equals("Download cancelled.\n1 book downloaded", ui:last().text)
+			end)
+
+			it("names a book after the server's file in a catalog that keeps the server's names", function()
+				browser.root_catalog_raw_names = true
+				local dune = book("Dune")
+				serve(dune)
+				local plan = DownloadManager.planBatch(browser, { dune })
+
+				DownloadManager.downloadBatch(browser, plan.entries)
+
+				local path = books_dir .. "/from-the-server.epub"
+				assert.equals("contents of Dune", fs.read(path))
+				assert.equals(path, LocalLibrary.find(DownloadManager.bookId(browser, dune)))
+			end)
+
+			it("removes the partial file of a book named by the server when the user cancels", function()
+				browser.root_catalog_raw_names = true
+				local dune = book("Dune")
+				serve(dune)
+				local plan = DownloadManager.planBatch(browser, { dune })
+				-- What the subprocess got to write before the user stopped it
+				local partial = books_dir .. "/opds_plus_download.part"
+				ui.Trapper.dismissableRunInSubprocess = function()
+					assert(fs.write(partial, "half"))
+					return false
+				end
+
+				DownloadManager.downloadBatch(browser, plan.entries)
+
+				assert.is_false(fs.exists(partial))
+				assert.equals("Download cancelled.", ui:last().text)
+			end)
+		end)
+
+		describe("queueBatch", function()
+			it("adds the books to Downloads once, with the folder and the origin of their catalog", function()
+				local dune = book("Dune", nil, { content = "A desert planet." })
+				local plan = DownloadManager.planBatch(browser, { dune, book("Emma") })
+
+				assert.equals(2, DownloadManager.queueBatch(browser, plan.entries))
+
+				assert.same({
+					file = path_of("Dune"),
+					url = HOST .. "/download/Dune.epub",
+					info = "A desert planet.",
+					catalog = "Library",
+					username = "ann",
+					password = "pw",
+					library_id = DownloadManager.bookId(browser, dune),
+					basic_auth_origin = HOST .. ":443",
+					base_dir = books_dir,
+				}, browser.downloads[1])
+				assert.equals("2 books added to Downloads", ui:last().text)
+				assert.equals(1, state.dirty)
+
+				assert.equals(0, DownloadManager.queueBatch(browser, plan.entries))
+
+				assert.equals(2, #browser.downloads)
+				assert.equals("These books are in Downloads already.", ui:last().text)
+			end)
+
+			it("asks the server for the name of each file in a catalog that keeps the server's names", function()
+				browser.root_catalog_raw_names = true
+				local plan = DownloadManager.planBatch(browser, { book("Dune") })
+
+				DownloadManager.queueBatch(browser, plan.entries)
+
+				assert.equals(books_dir .. "/from-the-server.epub", browser.downloads[1].file)
+			end)
 		end)
 	end)
 end)

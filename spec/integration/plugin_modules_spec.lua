@@ -5,6 +5,7 @@
 --    level and finds the other files of the plugin.
 -- 2. Every plugin module required anywhere, also inside a function that no test calls, is in the tree.
 local helper = require("helper")
+local permissive = require("support.permissive")
 
 local PLUGIN_DIRS = { core = true, config = true, models = true, services = true, ui = true, utils = true }
 
@@ -12,46 +13,6 @@ local PLUGIN_DIRS = { core = true, config = true, models = true, services = true
 local function is_plugin_module(name)
 	local first = name:match("^([^.]+)%.")
 	return name == "opds_plus_version" or (first ~= nil and PLUGIN_DIRS[first] == true)
-end
-
--- A module that accepts anything: any field is the stand-in again, calling it gives it back.
-local function permissive_module()
-	local stand_in = {}
-	local function same()
-		return stand_in
-	end
-	local function zero()
-		return 0
-	end
-	local function empty()
-		return ""
-	end
-	setmetatable(stand_in, {
-		__index = function(_, key)
-			if type(key) == "number" then
-				return nil -- ipairs() over a stand-in must end
-			end
-			return stand_in
-		end,
-		__call = same,
-		__concat = empty,
-		__tostring = empty,
-		__len = zero,
-		__unm = zero,
-		__add = zero,
-		__sub = zero,
-		__mul = zero,
-		__div = zero,
-		__mod = zero,
-		__pow = zero,
-		__lt = function()
-			return false
-		end,
-		__le = function()
-			return false
-		end,
-	})
-	return stand_in
 end
 
 local function read(path)
@@ -82,33 +43,19 @@ local function module_path(name)
 end
 
 describe("the plugin tree", function()
-	local searchers, searcher, loaded_by_searcher
+	local remove_stand_ins
 
 	before_each(function()
 		helper.reset()
-		loaded_by_searcher = {}
-		searchers = package.loaders
-		searcher = function(name)
+		remove_stand_ins = permissive.install(function(name)
 			if is_plugin_module(name) then
 				return "\n\tno file for plugin module '" .. name .. "' in " .. helper.plugin_root
 			end
-			return function()
-				loaded_by_searcher[#loaded_by_searcher + 1] = name
-				return permissive_module()
-			end
-		end
-		table.insert(searchers, searcher)
+		end)
 	end)
 
 	after_each(function()
-		for index = #searchers, 1, -1 do
-			if searchers[index] == searcher then
-				table.remove(searchers, index)
-			end
-		end
-		for _, name in ipairs(loaded_by_searcher) do
-			package.loaded[name] = nil
-		end
+		remove_stand_ins()
 		helper.reset()
 	end)
 

@@ -6,6 +6,7 @@ local AtomMapper = require("core.mappers.atom")
 local Opds2Mapper = require("core.mappers.opds2")
 local OPDSParser = require("core.parser")
 local BrowserContext = require("core.browser_context")
+local CatalogUtils = require("utils.catalog_utils")
 local _ = require("gettext")
 
 local NavigationHandler = {}
@@ -91,10 +92,11 @@ function NavigationHandler.applyCatalog(menu_table, facets, search, item_url, br
 				browser:showFacetMenu()
 			end
 		else
-			-- No facets - use catalog menu for view toggle + add catalog
-			browser.title_bar_left_icon = cover_count > 0 and Constants.ICONS.MENU or Constants.ICONS.PLUS
+			-- No facets - use catalog menu for view toggle, batch downloads and add catalog
+			local has_menu = cover_count > 0 or CatalogUtils.hasBooks(menu_table)
+			browser.title_bar_left_icon = has_menu and Constants.ICONS.MENU or Constants.ICONS.PLUS
 			browser.onLeftButtonTap = function()
-				if cover_count > 0 then
+				if has_menu then
 					browser:showCatalogMenu()
 				else
 					browser:addSubCatalog(item_url)

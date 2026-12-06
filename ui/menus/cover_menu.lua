@@ -20,6 +20,12 @@ function OPDSCoverMenu:isDownloaded(_item)
     return nil
 end
 
+--- While books are selected: true for a selected book, false for one that is not; nil otherwise.
+-- Menus that select books override it
+function OPDSCoverMenu:selectionMark(_item)
+    return nil
+end
+
 function OPDSCoverMenu:_debugLog(...)
     Debug.log("CoverMenu:", ...)
 end
@@ -128,11 +134,16 @@ function OPDSCoverMenu:updateItems(select_number)
         self._last_mode_had_covers = false
         self._last_display_mode = nil
 
-        -- Books that are on the device get a ✓ where the menu shows counts
+        -- Books that are on the device get a ✓ where the menu shows counts, and while books are selected a box
         for _, item in ipairs(self.item_table or {}) do
             if not item.mandatory_func and type(item.acquisitions) == "table" and #item.acquisitions > 0 then
                 item.mandatory_func = function()
-                    return self:isDownloaded(item) and "✓" or nil
+                    local downloaded = self:isDownloaded(item) and "✓" or nil
+                    local selected = self:selectionMark(item)
+                    if selected == nil then
+                        return downloaded
+                    end
+                    return (downloaded and downloaded .. " " or "") .. (selected and "☑" or "☐")
                 end
             end
         end

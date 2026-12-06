@@ -24,6 +24,7 @@
 - **Multiple Display Options**: Customize how books are presented
 - **Book Info Dialog**: Open an at-a-glance details dialog with improved cover handling, showing the publisher, publication date and language when the catalog gives them
 - **Downloaded Books Marked**: Books already on the device get a ✓ on their cover (or at the end of their row), and their details offer **Open** to read them straight away
+- **Download Many Books at Once**: Download every book of a catalog page, or tick the ones you want, in the format you pick, skipping the books already on the device
 - **Series and Authors**: Every author of a book is listed. When the catalog provides it, the series and the book's number in it, such as ❖ Dune Chronicles #2, show in List View and in the Book Info Dialog (read from Calibre and Calibre-Web style descriptions, `dc:series` elements and Grimmory feeds)
 - **Sync Gesture Actions**: Trigger sync-related actions directly from configured gestures
 - **Keyboard and D-pad Navigation**: Browse catalogs on devices with hardware keys, without the touchscreen
@@ -181,6 +182,21 @@ A plugin folder that is a link, or has a `.git` folder in it (Method 2), is a de
 OPDS Plus omits a duplicate leading Calibre-style `SERIES:` line from descriptions when its
 name and number match the book's series field. Other metadata and prose stay intact; descriptions already
 saved with downloaded books are not rewritten.
+
+#### Downloading many books at once (New in 1.7.0)
+In a catalog page with books, the menu at the top left offers:
+- **Download all books…**: every book of the page. In a catalog with more pages, only the books loaded so far
+- **Select books…**: a box appears on each cover, and tapping or long-pressing a book ticks it instead of opening
+  it. The title shows how many are selected. The menu then offers **Download selected**, **Select all**,
+  **Select none** and **Exit selection** (Back ends the selection too). A long-press on a book starts selecting
+  as well, with that book ticked
+
+Before anything is fetched, OPDS Plus says how many books go to which folder. When the books come in more than
+one format, pick one (a book without it gets its first format). Books already on the device are left out, unless
+you tick **Include the books on the device**. Then:
+- **Download** fetches the books one after the other. Tap the message to stop: a book stopped halfway leaves no
+  partial file behind. The summary offers to add books that failed to **Downloads**
+- **Add to Downloads** queues the books in the **Downloads** list instead, to fetch later
 
 #### Keyboard and D-pad Navigation (New in 1.3.0)
 On devices with hardware keys, you can browse without the touchscreen:
@@ -397,6 +413,7 @@ opds_plus.koplugin/
 │   ├── stream_provider.lua
 │   └── tls_hostname.lua
 ├── ui/
+│   ├── batch_download.lua
 │   ├── browser.lua
 │   ├── utils.lua
 │   ├── dialogs/

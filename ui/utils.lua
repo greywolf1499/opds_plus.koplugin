@@ -124,6 +124,39 @@ function UIUtils.markDownloaded(cover_widget, width, height)
 	}
 end
 
+-- A cover with a box in its top left corner while books are selected: a black ✓ in a white box with a thick
+-- black border for a selected book, the empty box for one that is not.
+function UIUtils.markSelected(cover_widget, width, height, selected)
+	local scale = Screen:scaleBySize(100) / 100
+	local font_size = math.floor(math.min(width, height) * 0.22 / scale)
+	font_size = math.max(10, math.min(22, font_size))
+	local tick = TextWidget:new {
+		text = "✓",
+		face = Font:getFace("infofont", font_size),
+		fgcolor = selected and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE,
+		bold = true,
+	}
+	-- Padded to a square, so that the empty box reads as a box to tick
+	local size = tick:getSize()
+	local side_padding = math.max(Size.padding.small, math.floor((size.h - size.w) / 2))
+	local box = FrameContainer:new {
+		overlap_align = "left",
+		background = Blitbuffer.COLOR_WHITE,
+		color = Blitbuffer.COLOR_BLACK,
+		bordersize = Size.border.thick,
+		margin = 0,
+		padding = 0,
+		padding_left = side_padding,
+		padding_right = side_padding,
+		tick,
+	}
+	return OverlapGroup:new {
+		dimen = Geom:new { w = width, h = height },
+		cover_widget,
+		box,
+	}
+end
+
 -- Helper function to truncate text with ellipsis using binary search
 function UIUtils.truncateText(text, face, max_width)
 	if not text or text == "" then
