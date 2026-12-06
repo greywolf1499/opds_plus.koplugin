@@ -22,6 +22,7 @@ local T = require("ffi/util").template
 
 local Constants = require("models.constants")
 local HttpClient = require("services.http_client")
+local DownloadRouter = require("utils.download_router")
 local FileUtils = require("utils.file_utils")
 local RequestHeaders = require("utils.request_headers")
 local StateManager = require("core.state_manager")
@@ -39,6 +40,12 @@ function DownloadManager.getFiletype(link)
 	return filetype or FileUtils.mimeExtension(link.type, DocumentRegistry)
 end
 
+-- The download folder outside of a sync
+local function downloadDir()
+	return G_reader_settings:readSetting("download_dir") or G_reader_settings:readSetting("home_dir")
+		or Device.home_dir or G_reader_settings:readSetting("lastdir")
+end
+
 -- Get the current download directory based on context
 -- Without a download folder set, use the home folder like KOReader does since koreader/koreader#16263:
 -- on a first launch the last folder is the hidden one holding the quickstart guide.
@@ -48,25 +55,71 @@ function DownloadManager.getCurrentDownloadDir(browser)
 	if browser.sync then
 		return browser.settings.sync_dir
 	else
-		return G_reader_settings:readSetting("download_dir") or G_reader_settings:readSetting("home_dir")
-			or Device.home_dir or G_reader_settings:readSetting("lastdir")
+		return downloadDir()
 	end
 end
 
+-- The download subfolder template in effect: the open catalog's own, else the one set for all catalogs
+local function folderTemplate(browser)
+	if browser.root_catalog_folder_template ~= nil then
+		return browser.root_catalog_folder_template
+	end
+	return browser.settings and browser.settings.download_folder_template or ""
+end
+
+-- The folder a book goes to: the download folder, and the subfolders the template makes of the book
+-- @param browser table OPDSBrowser instance
+-- @param item table|nil Book item of the feed; without one, the download folder itself
+-- @param filetype string|nil File type of the format to download
+-- @return string Folder path
+function DownloadManager.getDownloadFolder(browser, item, filetype)
+	local download_dir = DownloadManager.getCurrentDownloadDir(browser)
+	if not item then
+		return download_dir
+	end
+	local values = DownloadRouter.valuesFor(item, browser.root_catalog_title, filetype)
+	return DownloadRouter.join(download_dir, DownloadRouter.render(folderTemplate(browser), values))
+end
+
 -- Build local download path for a file
+-- Works out the path only: the folders are made when the book is downloaded.
 -- @param browser table OPDSBrowser instance
 -- @param filename string|nil Desired filename (nil to use server filename)
 -- @param filetype string File extension
 -- @param remote_url string URL to download from
+-- @param item table|nil Book item of the feed, whose metadata routes it into subfolders
 -- @return string Local file path
-function DownloadManager.getLocalDownloadPath(browser, filename, filetype, remote_url)
+function DownloadManager.getLocalDownloadPath(browser, filename, filetype, remote_url, item)
 	local download_dir = DownloadManager.getCurrentDownloadDir(browser)
+	local folder = DownloadManager.getDownloadFolder(browser, item, filetype)
 
 	filename = filename and filename .. "." .. filetype:lower()
 		or browser:getServerFileName(remote_url, filetype)
 	filename = util.getSafeFilename(filename, download_dir)
-	filename = (download_dir ~= "/" and download_dir or "") .. '/' .. filename
+	filename = (folder ~= "/" and folder or "") .. '/' .. filename
 	return util.fixUtf8(filename, "_")
+end
+
+-- Makes the subfolders a book was routed into. Only below a download or sync folder that exists, so that a
+-- card that is not mounted does not get a folder of the same name on the device.
+-- @param base_dir string|nil The folder a queued book was meant for, which the download folder may no longer be
+-- @return true, or nil and the folder and the error when it could not be made
+local function makeFolders(browser, local_path, base_dir)
+	local folder = local_path:match("^(.*)/[^/]*$")
+	if not folder or folder == "" or lfs.attributes(folder, "mode") == "directory" then
+		return true
+	end
+	local bases = { base_dir or false, downloadDir() or false, browser.settings and browser.settings.sync_dir or false }
+	for _, base in ipairs(bases) do
+		if base and lfs.attributes(base, "mode") == "directory" and DownloadRouter.isUnder(base, folder) then
+			local ok, err = util.makePath(folder)
+			if not ok then
+				return nil, folder, err and err:match("^(.-) %(creating") or err
+			end
+			return true
+		end
+	end
+	return true
 end
 
 -- Read the metadata KOReader shows for a book that has not been opened yet
@@ -173,7 +226,8 @@ end
 -- @param password string|nil Optional HTTP auth password
 -- @param caller_callback function|nil Callback function on success
 -- @param options table|nil Optional extras: description (plain text from the catalog entry) and metadata
---   (series, series_index, language; see CatalogUtils.getBookMetadata), saved with the book; basic_auth_origin
+--   (series, series_index, language; see CatalogUtils.getBookMetadata), saved with the book; basic_auth_origin;
+--   base_dir, the download or sync folder a queued book was meant for, under which its subfolders may be made
 -- @return boolean True if download succeeded
 function DownloadManager.downloadFile(browser, local_path, remote_url, username, password, caller_callback, options)
 	logger.dbg("Downloading file", local_path, "from", remote_url)
@@ -188,6 +242,14 @@ function DownloadManager.downloadFile(browser, local_path, remote_url, username,
 	end
 
 	if parsed.scheme == "http" or parsed.scheme == "https" then
+		local made, folder, folder_error = makeFolders(browser, local_path, options and options.base_dir)
+		if not made then
+			logger.warn("DownloadManager:downloadFile: could not create", folder, folder_error)
+			UIManager:show(InfoMessage:new {
+				text = T(_("Could not create folder:\n%1\n%2"), BD.dirpath(folder), folder_error or ""),
+			})
+			return false
+		end
 		-- Create the file before asking the server, so that a place we can't write to fails at once, without a request
 		local file, open_error = io.open(local_path, "w")
 		if not file then
@@ -327,7 +389,12 @@ function DownloadManager.downloadDownloadList(browser)
 		local dl = {}
 		for _, item in ipairs(browser.downloads) do
 			if DownloadManager.downloadFile(browser, item.file, item.url, item.username, item.password, nil,
-				{ description = item.info, metadata = item.metadata, basic_auth_origin = item.basic_auth_origin or false }) then
+				{
+					description = item.info,
+					metadata = item.metadata,
+					basic_auth_origin = item.basic_auth_origin or false,
+					base_dir = item.base_dir,
+				}) then
 				dl[item.file] = true
 			end
 		end
@@ -387,7 +454,12 @@ function DownloadManager.downloadPendingSyncs(browser, dl_list)
 						table.insert(dupe_list, item)
 					else
 						if DownloadManager.downloadFile(browser, item.file, item.url, item.username, item.password, nil,
-							{ description = item.info, metadata = item.metadata, basic_auth_origin = item.catalog or false }) then
+							{
+								description = item.info,
+								metadata = item.metadata,
+								basic_auth_origin = item.catalog or false,
+								base_dir = item.base_dir,
+							}) then
 							dl[item.file] = true
 						end
 					end
@@ -456,6 +528,8 @@ end
 -- @param download_item table Item with file, url, username, password, info (description), metadata, catalog
 function DownloadManager.addToDownloadQueue(browser, download_item)
 	download_item.basic_auth_origin = RequestHeaders.originKey(browser.root_catalog_url) or false
+	-- The file's subfolders are made at download time, maybe after the download folder was changed
+	download_item.base_dir = DownloadManager.getCurrentDownloadDir(browser)
 	table.insert(browser.downloads, download_item)
 	StateManager.getInstance():markDirty()
 end

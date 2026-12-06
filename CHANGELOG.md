@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ### Added
 
+- **Download Subfolders**: **Downloads → Download subfolders** saves books in subfolders named after them, such as `Author/Series/`. Pick a ready-made layout or write a template with `{Catalog}`, `{Author}`, `{Series}`, `{SeriesIndex}`, `{Title}`, `{Language}` and `{Format}`; a part in `[ ]` is left out when the book has nothing for it. A catalog can have its own subfolders in its **Edit** dialog, which sync uses too. Folder names are made safe for FAT and Windows, and folders are only made inside a download or sync folder that exists. Off by default.
 - **Series and Language Saved with Downloads**: **Downloads → Save catalog metadata with downloads** (formerly **Save description with downloads**) also saves the series, the book's number in it and the language a catalog gives, so they show in KOReader's **Book information** and series views. Only properties the book leaves blank are filled; a series number is saved only when it is a plain number. Queued downloads and synced books get them too.
 
 ### Changed

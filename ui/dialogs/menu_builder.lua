@@ -13,6 +13,7 @@ local _ = require("gettext")
 local T = ffiUtil.template
 
 local Constants = require("models.constants")
+local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
 local HttpClient = require("services.http_client")
 local RequestHeaders = require("utils.request_headers")
 local StateManager = require("core.state_manager")
@@ -288,6 +289,9 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 	-- Edited here and only kept when the catalog is saved
 	local headers = RequestHeaders.copy(item and item.headers) or {}
 
+	-- nil: the download subfolders of all catalogs; "": none
+	local folder_template = item and item.folder_template
+
 	local dialog, check_button_raw_names, check_button_sync_catalog, check_button_stream_sync
 
 	-- Kept short: it shares the row with Cancel and Save, and a longer label is cut off once a count is added
@@ -341,10 +345,42 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 		headers_dialog:onShowKeyboard()
 	end
 
+	local function foldersButtonText()
+		if folder_template == nil then
+			return _("Download subfolders: default")
+		end
+		return T(_("Download subfolders: %1"), FolderTemplateDialog.label(folder_template))
+	end
+
+	local function editFolders()
+		local default_template = browser.settings and browser.settings.download_folder_template or ""
+		local name = dialog:getFields()[1]
+		-- The keyboard is modal: it would stay above the list and hide most of it
+		dialog:onCloseKeyboard()
+		FolderTemplateDialog.show({
+			catalog = name and name:find("%S") and name or nil,
+			template = folder_template,
+			default_template = default_template,
+			on_save = function(template)
+				folder_template = template
+				local button = dialog.button_table:getButtonById("folders")
+				button:setText(foldersButtonText(), button.width)
+				UIManager:setDirty(dialog, "ui")
+			end,
+		})
+	end
+
 	dialog = MultiInputDialog:new {
 		title = title,
 		fields = fields,
 		buttons = {
+			{
+				{
+					text_func = foldersButtonText,
+					id = "folders",
+					callback = editFolders,
+				},
+			},
 			{
 				{
 					text = _("Cancel"),
@@ -390,6 +426,7 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 						new_fields[6] = check_button_sync_catalog.checked or nil
 						new_fields[7] = headers
 						new_fields[8] = check_button_stream_sync.checked or nil
+						new_fields[9] = folder_template
 						local function save()
 							browser:editCatalogFromInput(new_fields, item)
 							UIManager:close(dialog)
@@ -465,6 +502,8 @@ function OPDSMenuBuilder.buildSubCatalogDialog(browser, item_url)
 								browser.root_catalog_raw_names,
 								nil, -- sync
 								HttpClient.customHeadersFor(item_url),
+								nil, -- stream progress sync
+								browser.root_catalog_folder_template,
 							}
 							browser:editCatalogFromInput(fields, nil, true)
 						end

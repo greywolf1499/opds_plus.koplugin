@@ -257,6 +257,13 @@ This is not a limit on KOReader's total RAM use.
   - The series number is saved only when it is a plain number, such as `3` or `2.5`, which is how KOReader keeps it.
   - KOReader marks a property saved this way with its pencil icon, like any customized property. To remove one from a book, long-press it in **Book information** and tap **Reset custom**.
   - Disabled: downloaded books are left as the server delivers them.
+- **Download subfolders** (new in 1.7.0): saves each book in subfolders of the download folder, named after the book. Off by default (**Download subfolders: none**): books go to the download folder itself, as before.
+  - Pick **Author**, **Author / Series**, **Catalog / Author** or **Catalog / Author / Series**, or **Custom…** to write a template such as `{Author}/[{Series}]`. The list shows where *Dune* by Frank Herbert would go; in the editor, **Names** lists what you can use and **Preview** shows where two example books would go.
+  - Names: `{Catalog}`, `{Author}`, `{Series}`, `{SeriesIndex}`, `{Title}`, `{Language}`, `{Format}`. Separate folder levels with `/` (at most 6).
+  - A part in `[ ]` is left out when the book has nothing for a name in it: `{Author}/[{Series}]` keeps a book in no series in its author's folder, and `[{SeriesIndex} - ]{Title}` drops the number and the dash together. A folder level that comes out empty is left out too.
+  - Folder names are made safe for FAT and Windows: a `/` or `\` in a title can't add a folder level, and names are cut at 120 bytes.
+  - A catalog can have its own subfolders: long-press it, tap **Edit**, then **Download subfolders**. **Same as all catalogs** goes back to the setting above. Sync uses the subfolders of the catalog it downloads from, inside the sync folder.
+  - Folders are only made inside a download or sync folder that exists, so a memory card that is not mounted never gets a folder of the same name on the device. If one can't be made, the download stops with **Could not create folder**, rather than saving the book somewhere else.
 
 #### Updates (new in 1.4.0)
 - **Check for updates**: asks GitHub for the latest release, and offers **Install**, **Skip this version** (the weekly check then stays quiet about it) or **Later**.
@@ -389,6 +396,7 @@ opds_plus.koplugin/
 │   ├── dialogs/
 │   │   ├── book_info_dialog.lua
 │   │   ├── download_builder.lua
+│   │   ├── folder_template_dialog.lua
 │   │   ├── menu_builder.lua
 │   │   ├── release_notes.lua
 │   │   ├── settings_dialogs.lua
@@ -403,6 +411,7 @@ opds_plus.koplugin/
     ├── button_dialog_builder.lua
     ├── catalog_utils.lua
     ├── debug.lua
+    ├── download_router.lua
     ├── file_utils.lua
     ├── json_decode.lua
     ├── request_headers.lua

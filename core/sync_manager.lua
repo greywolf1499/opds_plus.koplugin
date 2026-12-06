@@ -196,6 +196,7 @@ function SyncManager.fillPendingSyncs(browser, server)
 	browser.root_catalog_username  = server.username
 	browser.root_catalog_title     = server.title
 	browser.root_catalog_url       = server.url
+	browser.root_catalog_folder_template = server.folder_template
 	browser.sync_server            = server
 	browser.sync_server_list       = browser.sync_server_list or {}
 	browser.sync_max_dl            = browser.settings.sync_max_dl or Constants.SYNC.DEFAULT_MAX_DOWNLOADS
@@ -229,7 +230,7 @@ function SyncManager.fillPendingSyncs(browser, server)
 				if filetype then
 					if not file_list or file_list[filetype:lower()] then
 						local filename = browser:getFileName(entry)
-						local download_path = browser:getLocalDownloadPath(filename, filetype, link.href)
+						local download_path = browser:getLocalDownloadPath(filename, filetype, link.href, item)
 						if dl_count <= browser.sync_max_dl then
 							table.insert(browser.pending_syncs, {
 								file = download_path,
@@ -239,6 +240,8 @@ function SyncManager.fillPendingSyncs(browser, server)
 								catalog = server.url,
 								info = CatalogUtils.getDescription(item),
 								metadata = CatalogUtils.getBookMetadata(item),
+								-- Pending syncs are kept: the sync folder may change before they are downloaded
+								base_dir = browser.settings.sync_dir,
 							})
 							dl_count = dl_count + 1
 						end
@@ -387,15 +390,11 @@ function SyncManager.showDuplicateFilesDialog(browser, dl_list, duplicate_list)
 					callback = function()
 						browser.sync_force = true
 						textviewer:onClose()
-						local copies_dir = "copies"
-						local original_dir = util.splitFilePathName(duplicate_list[1].file)
-						local copy_download_dir = original_dir .. copies_dir .. "/"
-						util.makePath(copy_download_dir)
-
+						-- Next to each book, which download subfolders may have put in a folder of its own
 						for _, entry in ipairs(duplicate_list) do
-							local _, file_name = util.splitFilePathName(entry.file)
-							local copy_download_path = copy_download_dir .. file_name
-							entry.file = copy_download_path
+							local folder, file_name = util.splitFilePathName(entry.file)
+							util.makePath(folder .. "copies")
+							entry.file = folder .. "copies/" .. file_name
 							table.insert(dl_list, entry)
 						end
 

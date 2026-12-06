@@ -34,6 +34,8 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 
 	-- Track the original filename for reset
 	local filename_orig = filename
+	-- The folder in the title is the one of the first format: only a template with {Format} gives others
+	local shown_filetype
 
 	for i, acquisition in ipairs(acquisitions) do
 		if acquisition.count then
@@ -77,13 +79,14 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 		else
 			local filetype = DownloadManager.getFiletype(acquisition)
 			if filetype then
+				shown_filetype = shown_filetype or filetype
 				local text = url.unescape(acquisition.title or string.upper(filetype))
 				table.insert(download_buttons, {
 					text = text .. Constants.ICONS.DOWNLOAD,
 					callback = function()
 						UIManager:close(browser.download_dialog)
 						local local_path = DownloadManager.getLocalDownloadPath(
-							browser, filename, filetype, acquisition.href)
+							browser, filename, filetype, acquisition.href, item)
 						DownloadManager.checkDownloadFile(browser, local_path, acquisition.href,
 							browser.root_catalog_username, browser.root_catalog_password,
 							browser.file_downloaded_callback, {
@@ -94,7 +97,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 					hold_callback = function()
 						UIManager:close(browser.download_dialog)
 						local local_path = DownloadManager.getLocalDownloadPath(
-							browser, filename, filetype, acquisition.href)
+							browser, filename, filetype, acquisition.href, item)
 						DownloadManager.addToDownloadQueue(browser, {
 							file     = local_path,
 							url      = acquisition.href,
@@ -133,7 +136,8 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 					onConfirm = function(path)
 						logger.dbg("Download folder set to", path)
 						G_reader_settings:saveSetting("download_dir", path)
-						browser.download_dialog:setTitle(createTitle(path, filename))
+						browser.download_dialog:setTitle(createTitle(
+							DownloadManager.getDownloadFolder(browser, item, shown_filetype), filename))
 					end,
 				}:chooseDir(DownloadManager.getCurrentDownloadDir(browser))
 			end,
@@ -165,7 +169,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 									end
 									UIManager:close(dialog)
 									browser.download_dialog:setTitle(createTitle(
-										DownloadManager.getCurrentDownloadDir(browser), filename))
+										DownloadManager.getDownloadFolder(browser, item, shown_filetype), filename))
 								end,
 							},
 						}
@@ -207,7 +211,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 	})
 
 	return ButtonDialog:new {
-		title = createTitle(DownloadManager.getCurrentDownloadDir(browser), filename),
+		title = createTitle(DownloadManager.getDownloadFolder(browser, item, shown_filetype), filename),
 		buttons = buttons,
 	}
 end
@@ -288,6 +292,7 @@ function DownloadDialogBuilder.buildDownloadListItemDialog(download_list_browser
 								metadata = dl_item.metadata,
 								-- The catalog it was queued from, which need not be the one open now
 								basic_auth_origin = dl_item.basic_auth_origin or false,
+								base_dir = dl_item.base_dir,
 							})
 					end)
 				end,

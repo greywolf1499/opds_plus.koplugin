@@ -2,7 +2,7 @@ local helper = require("helper")
 local ui_stub = require("support.ui")
 
 describe("DownloadDialogBuilder", function()
-	local Builder, ui, calls, queued
+	local Builder, ui, calls, queued, routed
 
 	local HOST = "https://library.example.org"
 	local OTHER = "https://other.example.org/opds"
@@ -10,7 +10,7 @@ describe("DownloadDialogBuilder", function()
 	before_each(function()
 		helper.reset()
 		ui = ui_stub.new()
-		calls, queued = {}, {}
+		calls, queued, routed = {}, {}, {}
 		local stubs = {
 			["ui/network/manager"] = {
 				runWhenConnected = function(_, callback)
@@ -29,11 +29,15 @@ describe("DownloadDialogBuilder", function()
 				getFiletype = function()
 					return "epub"
 				end,
-				getLocalDownloadPath = function(_, filename, filetype)
+				getLocalDownloadPath = function(_, filename, filetype, _, book)
+					routed[#routed + 1] = book
 					return "/books/" .. filename .. "." .. filetype
 				end,
 				getCurrentDownloadDir = function()
 					return "/books"
+				end,
+				getDownloadFolder = function(_, book, filetype)
+					return "/books/" .. book.text .. "/" .. tostring(filetype)
 				end,
 				addToDownloadQueue = function(_, item)
 					queued[#queued + 1] = item
@@ -75,6 +79,17 @@ describe("DownloadDialogBuilder", function()
 			assert.equals(HOST .. ":443", calls[1].options.basic_auth_origin)
 			assert.equals("ann", calls[1].username)
 			assert.equals("A desert planet.", calls[1].options.description)
+		end)
+
+		it("makes the book's subfolders under the folder it was queued for", function()
+			local viewer = open({
+				file = "/old/Frank Herbert/Dune.epub", url = HOST .. "/dune.epub", catalog = "Library",
+				basic_auth_origin = HOST .. ":443", base_dir = "/old",
+			})
+
+			ui:press(viewer, "Download")
+
+			assert.equals("/old", calls[1].options.base_dir)
 		end)
 
 		it("sends no credentials for an entry queued before origins were saved", function()
@@ -128,6 +143,7 @@ describe("DownloadDialogBuilder", function()
 
 			assert.equals("A desert planet.", calls[1].options.description)
 			assert.same({ series = "Dune Chronicles", series_index = "1", language = "en" }, calls[1].options.metadata)
+			assert.same({ item }, routed)
 		end)
 
 		it("queues a format with them, on a long press", function()
@@ -137,6 +153,17 @@ describe("DownloadDialogBuilder", function()
 
 			assert.equals("A desert planet.", queued[1].info)
 			assert.same({ series = "Dune Chronicles", series_index = "1", language = "en" }, queued[1].metadata)
+			assert.same({ item }, routed)
+		end)
+
+		it("shows the folder the book goes to, under the download folder", function()
+			local folders = {}
+			Builder.buildDownloadDialog(browser, item, "Dune", function(folder)
+				folders[#folders + 1] = folder
+				return ""
+			end)
+
+			assert.same({ "/books/Dune/epub" }, folders)
 		end)
 	end)
 end)

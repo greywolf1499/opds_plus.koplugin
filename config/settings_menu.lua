@@ -4,6 +4,7 @@ local _ = require("gettext")
 local T = require("ffi/util").template
 local CatalogManager = require("core.catalog_manager")
 local Constants = require("models.constants")
+local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
 local UpdateDialog = require("ui.dialogs.update_dialog")
 local Version = require("opds_plus_version")
 
@@ -418,6 +419,15 @@ local function downloadsGroup(plugin)
 				on_text = _("The description, series and language a catalog gives will be saved with downloaded books."),
 				off_text = _("Catalog metadata will no longer be saved with downloaded books."),
 			}),
+			dialogItem({
+				text_func = function()
+					local template = plugin:getSetting("download_folder_template")
+					return T(_("Download subfolders: %1"),
+						FolderTemplateDialog.label(type(template) == "string" and template or nil))
+				end,
+			}, function(on_change)
+				plugin:showDownloadFolderTemplateDialog(on_change)
+			end),
 		},
 	}
 end

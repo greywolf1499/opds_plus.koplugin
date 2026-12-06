@@ -75,6 +75,7 @@ describe("CatalogManager", function()
 					raw_names = true,
 					sync = true,
 					headers = headers,
+					folder_template = "{Author}",
 				},
 			}, {}, identity)[2]
 
@@ -84,6 +85,7 @@ describe("CatalogManager", function()
 			assert.is_true(entry.raw_names)
 			assert.is_true(entry.sync)
 			assert.same(headers, entry.headers)
+			assert.equals("{Author}", entry.folder_template)
 		end)
 
 		it("marks synchronised and password-protected catalogs with their own icons", function()
@@ -192,6 +194,20 @@ describe("CatalogManager", function()
 				sync = true,
 				headers = { { name = "X-Token", value = "abc" } },
 			}, servers[1])
+		end)
+
+		it("stores the download subfolders of the catalog, where empty means none and nil the global ones", function()
+			for _, template in ipairs({ "{Author}", "" }) do
+				local servers, menu = library({})
+
+				CatalogManager.editCatalogFromInput(servers, menu, dialogFields({ [9] = template }))
+
+				assert.equals(template, servers[1].folder_template)
+				assert.equals(template, menu[2].folder_template)
+			end
+			local servers, menu = library({})
+			CatalogManager.editCatalogFromInput(servers, menu, dialogFields())
+			assert.is_nil(servers[1].folder_template)
 		end)
 
 		it("describes the new catalog in the menu like a menu built from the saved list", function()
@@ -877,6 +893,7 @@ describe("CatalogManager", function()
 					password = "secret",
 					raw_names = true,
 					sync = true,
+					folder_template = "{Author}",
 					last_download = "http://a.example/book/9",
 					is_default = true,
 				},
@@ -886,7 +903,7 @@ describe("CatalogManager", function()
 
 		it("exports the title, URL and options without credentials, sync state or default flag", function()
 			assert.same({
-				{ title = "A", url = "http://a.example/opds", raw_names = true, sync = true },
+				{ title = "A", url = "http://a.example/opds", raw_names = true, sync = true, folder_template = "{Author}" },
 				{ title = "B", url = "http://b.example/opds" },
 			}, CatalogManager.exportCatalogs(catalogs()))
 		end)
@@ -901,6 +918,7 @@ describe("CatalogManager", function()
 				password = "secret",
 				raw_names = true,
 				sync = true,
+				folder_template = "{Author}",
 			}, exported[1])
 		end)
 
@@ -1009,8 +1027,9 @@ describe("CatalogManager", function()
 
 		it("restores what exportCatalogs exported with credentials", function()
 			local original = {
-				{ title = "A", url = "http://a.example/opds", username = "me", password = "secret", raw_names = true, sync = true },
-				{ title = "B", url = "http://b.example/opds" },
+				{ title = "A", url = "http://a.example/opds", username = "me", password = "secret", raw_names = true, sync = true,
+					folder_template = "{Author}/[{Series}]" },
+				{ title = "B", url = "http://b.example/opds", folder_template = "" },
 			}
 			local restored = {}
 
@@ -1093,6 +1112,7 @@ describe("CatalogManager", function()
 				password = "secret",
 				raw_names = true,
 				sync = true,
+				folder_template = "",
 				last_download = "https://example.org/book/9",
 				is_default = true,
 			}
@@ -1106,6 +1126,7 @@ describe("CatalogManager", function()
 				password = "secret",
 				raw_names = true,
 				sync = true,
+				folder_template = "",
 			}, CatalogManager.duplicateCatalog(original()))
 		end)
 

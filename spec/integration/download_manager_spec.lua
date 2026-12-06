@@ -232,6 +232,87 @@ describe("DownloadManager", function()
 
 			assert.equals("/books/Caf.epub", path)
 		end)
+
+		describe("with download subfolders", function()
+			local DUNE = {
+				title = "Dune",
+				author = "Frank Herbert",
+				series = "Dune Chronicles",
+				series_index = "1",
+				language = "en",
+			}
+
+			local function routed(fields, filename, item)
+				return DownloadManager.getLocalDownloadPath(new_browser(fields), filename or "Dune", "epub", URL,
+					item == nil and DUNE or item or nil)
+			end
+
+			it("puts the book in the folders the template makes of its metadata", function()
+				local settings = { download_folder_template = "{Author}/[{Series}/]{Format}" }
+
+				assert.equals("/books/Frank Herbert/Dune Chronicles/EPUB/Dune.epub", routed({ settings = settings }))
+			end)
+
+			it("leaves out the optional folders a book has no metadata for", function()
+				local settings = { download_folder_template = "{Author}/[{Series}]" }
+
+				assert.equals("/books/Frank Herbert/Dune.epub",
+					routed({ settings = settings }, nil, { title = "Dune", author = "Frank Herbert" }))
+			end)
+
+			it("takes the template of the catalog over the global one", function()
+				local fields = {
+					settings = { download_folder_template = "{Author}" },
+					root_catalog_title = "Home Library",
+					root_catalog_folder_template = "{Catalog}",
+				}
+
+				assert.equals("/books/Home Library/Dune.epub", routed(fields))
+			end)
+
+			it("keeps the books of a catalog whose template is empty in the download folder", function()
+				local fields = { settings = { download_folder_template = "{Author}" }, root_catalog_folder_template = "" }
+
+				assert.equals("/books/Dune.epub", routed(fields))
+			end)
+
+			it("puts the name the server gives in the folders", function()
+				local settings = { download_folder_template = "{Author}" }
+
+				assert.equals("/books/Frank Herbert/from-the-server.epub",
+					DownloadManager.getLocalDownloadPath(new_browser({ settings = settings }), nil, "epub", URL, DUNE))
+			end)
+
+			it("routes into the sync folder while syncing", function()
+				local settings = { download_folder_template = "{Author}", sync_dir = "/sync" }
+
+				assert.equals("/sync/Frank Herbert/Dune.epub", routed({ sync = true, settings = settings }))
+			end)
+
+			it("stays in the download folder without the book, or with a template that has an error", function()
+				assert.equals("/books/Dune.epub", routed({ settings = { download_folder_template = "{Author}" } }, nil, false))
+				assert.equals("/books/Dune.epub", routed({ settings = { download_folder_template = "{Author" } }))
+			end)
+
+			it("only works out the path, without making any folder", function()
+				reader_settings.download_dir = dir
+				local path = routed({ settings = { download_folder_template = "{Author}" } })
+
+				assert.equals(dir .. "/Frank Herbert/Dune.epub", path)
+				assert.is_false(fs.exists(dir .. "/Frank Herbert"))
+			end)
+		end)
+	end)
+
+	describe("getDownloadFolder", function()
+		it("is the folder a book of that format goes to", function()
+			reader_settings.download_dir = "/books"
+			local browser = new_browser({ settings = { download_folder_template = "{Format}/{Author}" } })
+
+			assert.equals("/books/PDF/Frank Herbert",
+				DownloadManager.getDownloadFolder(browser, { author = "Frank Herbert" }, "pdf"))
+			assert.equals("/books", DownloadManager.getDownloadFolder(new_browser(), { author = "Frank Herbert" }, "pdf"))
+		end)
 	end)
 
 	describe("saveCatalogMetadata", function()
@@ -663,6 +744,91 @@ describe("DownloadManager", function()
 			assert.same({ "Could not save file to:\n" .. missing .. "\nNo such file or directory" }, ui:texts())
 		end)
 
+		describe("into download subfolders", function()
+			before_each(function()
+				http:on(URL, { code = 200, body = BODY })
+			end)
+
+			it("makes the folders of a book under the download folder", function()
+				reader_settings.download_dir = dir
+				local routed = dir .. "/Frank Herbert/Dune Chronicles/Dune.epub"
+
+				assert.is_true(DownloadManager.downloadFile(browser, routed, URL))
+
+				assert.equals(BODY, fs.read(routed))
+			end)
+
+			it("makes them under the sync folder, which a sync download is not told about", function()
+				fs.mkdirs(dir .. "/sync")
+				browser.settings.sync_dir = dir .. "/sync"
+				local routed = dir .. "/sync/Frank Herbert/Dune.epub"
+
+				assert.is_true(DownloadManager.downloadFile(browser, routed, URL))
+
+				assert.equals(BODY, fs.read(routed))
+			end)
+
+			it("never makes the download folder itself, which may be a card that is not there", function()
+				reader_settings.download_dir = dir .. "/card"
+				local routed = dir .. "/card/Frank Herbert/Dune.epub"
+
+				assert.is_false(DownloadManager.downloadFile(browser, routed, URL))
+
+				assert.is_false(fs.exists(dir .. "/card"))
+				assert.same({}, http.requests)
+				assert.same({ "Could not save file to:\n" .. routed .. "\nNo such file or directory" }, ui:texts())
+			end)
+
+			it("makes them under the folder a queued book was meant for, after the download folder changed", function()
+				fs.mkdirs(dir .. "/old")
+				fs.mkdirs(dir .. "/new")
+				reader_settings.download_dir = dir .. "/new"
+				local routed = dir .. "/old/Frank Herbert/Dune.epub"
+
+				assert.is_true(DownloadManager.downloadFile(browser, routed, URL, nil, nil, nil,
+					{ base_dir = dir .. "/old" }))
+
+				assert.equals(BODY, fs.read(routed))
+			end)
+
+			it("makes none when the folder a queued book was meant for is gone", function()
+				fs.mkdirs(dir .. "/new")
+				reader_settings.download_dir = dir .. "/new"
+				local routed = dir .. "/card/Frank Herbert/Dune.epub"
+
+				assert.is_false(DownloadManager.downloadFile(browser, routed, URL, nil, nil, nil,
+					{ base_dir = dir .. "/card" }))
+
+				assert.is_false(fs.exists(dir .. "/card"))
+				assert.same({}, http.requests)
+			end)
+
+			it("makes no folder outside the download folder", function()
+				fs.mkdirs(dir .. "/books")
+				reader_settings.download_dir = dir .. "/books"
+				local elsewhere = dir .. "/elsewhere/Dune.epub"
+
+				assert.is_false(DownloadManager.downloadFile(browser, elsewhere, URL))
+
+				assert.is_false(fs.exists(dir .. "/elsewhere"))
+				assert.same({}, http.requests)
+			end)
+
+			it("says why, without a request, when a folder can't be made", function()
+				reader_settings.download_dir = dir
+				fs.write(dir .. "/Frank Herbert", "a file where the folder would go")
+				local routed = dir .. "/Frank Herbert/Dune Chronicles/Dune.epub"
+
+				assert.is_false(DownloadManager.downloadFile(browser, routed, URL))
+
+				assert.same({}, http.requests)
+				local text = ui:texts()[1]
+				assert.equals("Could not create folder:\n" .. dir .. "/Frank Herbert/Dune Chronicles\n",
+					text:sub(1, #("Could not create folder:\n" .. dir .. "/Frank Herbert/Dune Chronicles\n")))
+				assert.equals("a file where the folder would go", fs.read(dir .. "/Frank Herbert"))
+			end)
+		end)
+
 		describe("with a description from the catalog", function()
 			before_each(function()
 				registry.open_document = function()
@@ -927,6 +1093,19 @@ describe("DownloadManager", function()
 			assert.matches("no saved catalog origin", ui:texts()[1], 1, true)
 		end)
 
+		it("downloads a book into its subfolders after the download folder changed", function()
+			fs.mkdirs(dir .. "/old")
+			reader_settings.download_dir = dir .. "/old"
+			local queued = entry("a.epub", nil, { file = dir .. "/old/Frank Herbert/a.epub" })
+			DownloadManager.addToDownloadQueue(browser, queued)
+			fs.mkdirs(dir .. "/new")
+			reader_settings.download_dir = dir .. "/new"
+
+			assert.equals(1, DownloadManager.downloadDownloadList(browser))
+
+			assert.equals("contents of a.epub", fs.read(dir .. "/old/Frank Herbert/a.epub"))
+		end)
+
 		it("retains a queued book's origin after the browser switches to its foreign download host", function()
 			local queued = entry("foreign.epub", nil, { username = "reader", password = "secret" })
 			browser.root_catalog_url = "https://source.example/opds?apiKey=example"
@@ -1008,6 +1187,20 @@ describe("DownloadManager", function()
 			assert.is_nil(http.requests[2].user)
 			assert.is_nil(http.requests[2].password)
 			assert.same({}, list)
+		end)
+
+		it("makes the subfolders under the sync folder the books were found for, after it changed", function()
+			fs.mkdirs(dir .. "/old sync")
+			fs.mkdirs(dir .. "/new sync")
+			browser.settings.sync_dir = dir .. "/new sync"
+			local list = { entry("a.epub", nil, {
+				file = dir .. "/old sync/Frank Herbert/a.epub", base_dir = dir .. "/old sync",
+			}) }
+
+			DownloadManager.downloadPendingSyncs(browser, list)
+
+			assert.same({}, list)
+			assert.equals("contents of a.epub", fs.read(dir .. "/old sync/Frank Herbert/a.epub"))
 		end)
 
 		it("leaves books of other catalogs pending", function()
@@ -1147,15 +1340,16 @@ describe("DownloadManager", function()
 	end)
 
 	describe("the download queue", function()
-		it("adds an item at the end and marks the state dirty", function()
+		it("adds an item at the end with the folder it is meant for, and marks the state dirty", function()
 			local browser = new_browser()
+			reader_settings.download_dir = "/books"
 			browser.downloads = { { file = "/books/a.epub" } }
 
-			DownloadManager.addToDownloadQueue(browser, { file = "/books/b.epub" })
+			DownloadManager.addToDownloadQueue(browser, { file = "/books/Frank Herbert/b.epub" })
 
 			assert.same({
 				{ file = "/books/a.epub" },
-				{ file = "/books/b.epub", basic_auth_origin = HOST .. ":443" },
+				{ file = "/books/Frank Herbert/b.epub", basic_auth_origin = HOST .. ":443", base_dir = "/books" },
 			}, browser.downloads)
 			assert.equals(1, state.dirty)
 		end)

@@ -143,7 +143,9 @@ describe("KOReader contract", function()
 		local cases = {
 			trim = { { "" }, { "   " }, { "x" }, { "  x  " }, { "\t a b \n" }, { "a  b" }, { " \u{e9} " } },
 			stringEndsWith = { { "file.epub", ".epub" }, { "file.epub", "" }, { "a", "abc" }, { "", "" }, { "abc", "c" } },
-			replaceAllInvalidChars = { { "a/b" }, { 'a:b*c?"<>|' }, { "name. " }, { "a  " }, { ".." }, { "" } },
+			replaceAllInvalidChars = {
+				{ "a/b" }, { 'a:b*c?"<>|' }, { "name. " }, { "a  " }, { ".." }, { "" }, { " ..x. . " }, { "a\\b" },
+			},
 			splitFilePathName = {
 				{ "" }, { "a" }, { "/" }, { "/a" }, { "a/b" }, { "/x/y/z.epub" }, { "dir/" }, { "../x.epub" },
 			},
@@ -154,6 +156,8 @@ describe("KOReader contract", function()
 			fixUtf8 = {
 				{ "ok", "?" }, { "\255", "?" }, { "a\195", "" }, { "\195\169\128x", "?" }, { "", "?" },
 				{ "\240\159\152\128", "?" }, { "\240\159\152", "?" },
+				-- A folder name cut at a byte limit in the middle of a character
+				{ string.rep("\u{e9}", 61):sub(1, 121), "" },
 			},
 			unicodeCodepointToUtf8 = {
 				{ 65 }, { 233 }, { 0x7FF }, { 0x800 }, { 8364 }, { 0xFFFF }, { 128512 }, { 0x10FFFF },
@@ -523,6 +527,21 @@ describe("KOReader contract", function()
 			assert.truthy(touchmenu:find("callback%(self%)"))
 			assert.truthy(touchmenu:find("function TouchMenu:updateItems%("))
 			assert.truthy(touchmenu:find("elseif not item%.keep_menu_open then%s+self:closeMenu%(%)"))
+		end)
+	end)
+
+	describe("the input dialog of the download subfolders", function()
+		local source = read(KOREADER .. "/frontend/ui/widget/inputdialog.lua")
+
+		it("can change and read the text the user is typing", function()
+			assert.truthy(source:find("function InputDialog:setInputText(", 1, true))
+			assert.truthy(source:find("function InputDialog:getInputText(", 1, true))
+			assert.truthy(source:find("function InputDialog:onShowKeyboard(", 1, true))
+		end)
+
+		it("shows a description above the field, and a hint inside it", function()
+			assert.truthy(source:find("info_text = self.description", 1, true))
+			assert.truthy(source:find("hint = self.input_hint", 1, true))
 		end)
 	end)
 

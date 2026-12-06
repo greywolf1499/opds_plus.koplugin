@@ -3508,8 +3508,9 @@ local function customheaders_steps()
             c.check("dialog.has_a_headers_button", button ~= nil)
             c.check("dialog.button_has_no_count_yet", button ~= nil and button.text == "Headers",
                 button and button.text)
-            c.check("dialog.button_shares_the_row_with_cancel_and_save", edit ~= nil and #edit.buttons == 1
-                and #edit.buttons[1] == 3)
+            local last_row = edit and edit.buttons[#edit.buttons]
+            c.check("dialog.button_shares_the_row_with_cancel_and_save", last_row ~= nil and #last_row == 3
+                and last_row[2].id == "headers")
         end,
         function()
             shot("customheaders_edit_dialog")
@@ -5570,6 +5571,333 @@ local function streamloading_steps()
     return steps
 end
 
+-- Download subfolders: books go to folders named after their metadata, set for all catalogs in the settings
+-- dialog and for one catalog in its edit dialog, both in the real KOReader widgets.
+local function routing_steps()
+    local c = checker("routing")
+    local lfs = require("libs/libkoreader-lfs")
+    local TEMPLATE = "{Catalog}/{Author}/[{Series}]"
+    local p, b, dir, previous_dir, previous_template, previous_vk, edit, folders, reported
+
+    local function window_titled(title)
+        for i = #UIManager._window_stack, 1, -1 do
+            local widget = UIManager._window_stack[i].widget
+            if type(widget) == "table" and widget.title == title then return widget end
+        end
+    end
+
+    local function tap(root, text)
+        return root ~= nil and press_button(root, text) == true
+    end
+
+    -- The list of subfolders, whose title goes on with where a book would go
+    local function chooser(title)
+        for i = #UIManager._window_stack, 1, -1 do
+            local widget = UIManager._window_stack[i].widget
+            if type(widget) == "table" and type(widget.title) == "string"
+                and widget.title:sub(1, #title + 1) == title .. "\n" then
+                return widget
+            end
+        end
+    end
+
+    -- The button whose label is `label`, checked or not: press_button would take "Author" for the first
+    -- label containing it
+    local function button_labelled(root, label)
+        local seen = {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return nil end
+            seen[widget] = true
+            if type(widget.callback) == "function" and (widget.text == label or widget.text == "✓ " .. label) then
+                return widget
+            end
+            for _, child in ipairs(widget) do
+                local found = walk(child)
+                if found then return found end
+            end
+        end
+        return root and walk(root)
+    end
+
+    local function checked(root, label)
+        local button = button_labelled(root, label)
+        return button ~= nil and button.text == "✓ " .. label
+    end
+
+    local function choose(root, label)
+        local button = button_labelled(root, label)
+        if not button then return false end
+        button.callback()
+        return true
+    end
+
+    local function root_item(title)
+        for i, item in ipairs(b.item_table) do
+            if item.text == title then
+                item.idx = i
+                return item
+            end
+        end
+    end
+
+    local function server_named(title)
+        for _, server in ipairs(p.servers) do
+            if server.title == title then return server end
+        end
+    end
+
+    local function folders_button()
+        return edit and edit.button_table:getButtonById("folders")
+    end
+
+    local function find_by_download(number)
+        local suffix = "/dl/" .. number .. ".epub"
+        for _, item in ipairs(b.item_table) do
+            for _, acquisition in ipairs(item.acquisitions or {}) do
+                if acquisition.href and acquisition.href:find(suffix, 1, true) then return item end
+            end
+        end
+    end
+
+    local function is_dir(path)
+        return lfs.attributes(path, "mode") == "directory"
+    end
+
+    local function book_in(folder, fragment)
+        return is_dir(folder) and find_book(folder, fragment) or nil
+    end
+
+    -- Opens the book with that download link and downloads it, then hands the "File saved to" text to check()
+    local function download(number, label, check)
+        return {
+            function()
+                reset_toasts()
+                b:onMenuSelect(find_by_download(number))
+                c.check(label .. ".download_pressed", press_button(b.book_info_dialog, "Download (EPUB)") == true)
+            end,
+            function(advance)
+                wait_for(function() return window_has_text("File saved to") end, 20, function(saved)
+                    c.check(label .. ".download_finishes", saved, toasts[#toasts])
+                    close_window_with_text("File saved to")
+                    p.last_downloaded_file = nil
+                    check()
+                    advance()
+                end)
+                return "async"
+            end,
+        }
+    end
+
+    local function open_series_feed()
+        return {
+            function()
+                b = open_browser()
+                b:onMenuSelect(find_item(b, "Mock Library"))
+            end,
+            function()
+                b:onMenuSelect(find_item(b, "Series and authors"))
+            end,
+        }
+    end
+
+    local steps = {
+        function()
+            current = "routing"
+            p = plugin()
+            close_window_with_text("Documents will be rendered")
+            close_browser(p)
+            dir = fresh_dir()
+            previous_dir = G_reader_settings:readSetting("download_dir")
+            G_reader_settings:saveSetting("download_dir", dir)
+            previous_template = p:getSetting("download_folder_template")
+            previous_vk = G_reader_settings:readSetting("virtual_keyboard_enabled")
+            G_reader_settings:saveSetting("virtual_keyboard_enabled", true)
+            c.check("setting.starts_without_subfolders", previous_template == "", previous_template)
+            reported = false
+            p:showDownloadFolderTemplateDialog(function() reported = true end)
+        end,
+        -- the list of subfolders of all catalogs
+        function()
+            local list = chooser("Download subfolders")
+            c.check("list.opens", list ~= nil)
+            c.check("list.checks_no_subfolders", checked(list, "No subfolders"))
+            c.check("list.says_books_stay_in_the_folder", list ~= nil
+                and list.title:find("download folder itself", 1, true) ~= nil, list and list.title)
+            c.check("list.has_no_default_outside_a_catalog", button_labelled(list, "Same as all catalogs") == nil
+                and not tap(list, "Same as all catalogs"))
+            shot("routing_list")
+            c.check("list.preset_is_pressed", choose(list, "Author / Series"))
+            c.check("list.closes", chooser("Download subfolders") == nil)
+            c.check("list.saves_the_preset", p:getSetting("download_folder_template") == "{Author}/[{Series}]",
+                p:getSetting("download_folder_template"))
+            c.check("list.reports_the_change", reported)
+            reported = false
+            p:showDownloadFolderTemplateDialog(function() reported = true end)
+        end,
+        function()
+            local list = chooser("Download subfolders")
+            c.check("list.checks_the_preset", checked(list, "Author / Series"))
+            c.check("list.shows_where_a_book_goes", list ~= nil
+                and list.title:find("Frank Herbert/Dune Chronicles/", 1, true) ~= nil, list and list.title)
+            c.check("list.custom_is_pressed", tap(list, "Custom"))
+            folders = window_titled("Download subfolders")
+            c.check("editor.opens", folders ~= nil and folders.getInputText ~= nil)
+            c.check("editor.starts_from_the_template", folders and folders:getInputText() == "{Author}/[{Series}]",
+                folders and folders:getInputText())
+        end,
+        function()
+            shot("routing_editor")
+            reset_toasts()
+            c.check("names.is_pressed", tap(folders, "Names"))
+        end,
+        function()
+            c.check("names.lists_the_names", toast_has("{SeriesIndex}"), toasts[#toasts])
+            c.check("names.explains_optional_parts", toast_has("[ ]"), toasts[#toasts])
+            shot("routing_names")
+            close_window_with_text("{SeriesIndex}")
+            folders:setInputText(TEMPLATE)
+            reset_toasts()
+            c.check("preview.is_pressed", tap(folders, "Preview"))
+        end,
+        function()
+            c.check("preview.shows_a_book_in_a_series", toast_has("Library/Frank Herbert/Dune Chronicles/"),
+                toasts[#toasts])
+            c.check("preview.leaves_out_a_missing_series", toast_has("Library/Mary Shelley/"), toasts[#toasts])
+            shot("routing_preview")
+            close_window_with_text("goes to")
+            folders:setInputText("{Publisher}/{Author}")
+            reset_toasts()
+            tap(folders, "Save")
+            c.check("save.refuses_an_unknown_name", toast_has("{Publisher}"), toasts[#toasts])
+            c.check("save.stays_open_on_an_error", window_titled("Download subfolders") == folders)
+            c.check("save.keeps_the_setting_on_an_error",
+                p:getSetting("download_folder_template") == "{Author}/[{Series}]")
+        end,
+        function()
+            close_window_with_text("{Publisher}")
+            folders:setInputText("  " .. TEMPLATE .. " ")
+            c.check("save.is_pressed", tap(folders, "Save"))
+            c.check("save.closes", window_titled("Download subfolders") == nil)
+            c.check("save.stores_the_template", p:getSetting("download_folder_template") == TEMPLATE,
+                p:getSetting("download_folder_template"))
+            c.check("save.reports_the_change", reported)
+        end,
+    }
+    local function add(list)
+        for _, step in ipairs(list) do steps[#steps + 1] = step end
+    end
+
+    -- books of a catalog go to the folders of the template
+    add(open_series_feed())
+    add(download(933, "series", function()
+        local folder = dir .. "/Mock Library/Frank Herbert/Dune Chronicles"
+        c.check("series.goes_to_catalog_author_series", book_in(folder, "Frank Herbert") ~= nil, folder)
+        -- KOReader isolates each folder name of a path with BiDi marks (U+2066 to U+2069)
+        local message = (toasts[#toasts] or ""):gsub("\226\129[\166-\169]", "")
+        c.check("series.message_names_the_folder", message:find("/Mock Library/Frank Herbert/Dune Chronicles/Frank "
+            .. "Herbert - ", 1, true) ~= nil, message)
+    end))
+    add(download(937, "no_series", function()
+        local folder = dir .. "/Mock Library/Homerus"
+        c.check("no_series.leaves_out_the_series", book_in(folder, "Homerus") ~= nil, folder)
+        c.check("no_series.makes_no_empty_folder", not is_dir(folder .. "/Unknown"))
+    end))
+    add(download(939, "special_characters", function()
+        local folder = dir .. "/Mock Library/Simon & Schuster/Tom & Jerry"
+        c.check("special_characters.keeps_names_readable", book_in(folder, "Simon & Schuster") ~= nil, folder)
+    end))
+
+    -- one catalog has its own subfolders, set in its edit dialog
+    add({
+        function()
+            close_browser(p)
+            b = open_browser()
+            b:addEditCatalog(root_item("Mock Library"))
+            edit = window_titled("Edit OPDS catalog")
+            c.check("catalog.edit_dialog_opens", edit ~= nil)
+            c.check("catalog.button_shows_the_default", folders_button() ~= nil
+                and folders_button().text == "Download subfolders: default", folders_button() and folders_button().text)
+        end,
+        function()
+            shot("routing_edit_dialog")
+            c.check("catalog.button_opens_the_list", tap(edit, "Download subfolders"))
+            local list = chooser("Download subfolders: Mock Library")
+            c.check("catalog.list_opens", list ~= nil)
+            c.check("catalog.list_checks_the_default", checked(list, "Same as all catalogs (Catalog / Author / Series)"))
+            -- The keyboard is modal: a list shown while it is up would go below it. Other scenarios may
+            -- leave modal messages open, so look for the keyboard itself.
+            local keyboard_above = false
+            local seen_list = false
+            for _, entry in ipairs(UIManager._window_stack) do
+                if entry.widget == list then
+                    seen_list = true
+                elseif seen_list and entry.widget.name == "VirtualKeyboard" then
+                    keyboard_above = true
+                end
+            end
+            c.check("catalog.list_is_not_under_the_keyboard", seen_list and not keyboard_above, seen_list)
+            c.check("catalog.list_shows_the_default_with_the_catalog", list ~= nil
+                and list.title:find("Mock Library/Frank Herbert/Dune Chronicles/", 1, true) ~= nil, list and list.title)
+        end,
+        function()
+            shot("routing_catalog_list")
+            local list = chooser("Download subfolders: Mock Library")
+            c.check("catalog.preset_is_pressed", choose(list, "Author"))
+            c.check("catalog.list_closes", chooser("Download subfolders: Mock Library") == nil)
+            c.check("catalog.button_shows_the_preset", folders_button().text == "Download subfolders: Author",
+                folders_button().text)
+            c.check("catalog.nothing_kept_before_save", server_named("Mock Library").folder_template == nil)
+            c.check("catalog.save_is_pressed", tap(edit, "Save"))
+            c.check("catalog.stores_the_template", server_named("Mock Library").folder_template == "{Author}",
+                server_named("Mock Library").folder_template)
+            c.check("catalog.list_entry_carries_it", root_item("Mock Library").folder_template == "{Author}")
+        end,
+    })
+    add(open_series_feed())
+    add(download(934, "catalog", function()
+        local folder = dir .. "/Matt Dinniman"
+        c.check("catalog.uses_its_own_template", book_in(folder, "Matt Dinniman") ~= nil, folder)
+        c.check("catalog.not_the_default", not is_dir(dir .. "/Mock Library/Matt Dinniman"))
+    end))
+
+    -- back to the subfolders of all catalogs
+    add({
+        function()
+            close_browser(p)
+            b = open_browser()
+            b:addEditCatalog(root_item("Mock Library"))
+            edit = window_titled("Edit OPDS catalog")
+            c.check("default.button_shows_the_saved_template", folders_button() ~= nil
+                and folders_button().text == "Download subfolders: Author", folders_button() and folders_button().text)
+            tap(edit, "Download subfolders")
+            local list = chooser("Download subfolders: Mock Library")
+            c.check("default.list_checks_the_saved_template", checked(list, "Author"))
+            c.check("default.same_as_all_is_pressed", choose(list, "Same as all catalogs (Catalog / Author / Series)"))
+            c.check("default.button_shows_the_default", folders_button().text == "Download subfolders: default",
+                folders_button().text)
+            tap(edit, "Save")
+            c.check("default.catalog_has_none_of_its_own", server_named("Mock Library").folder_template == nil)
+        end,
+        function()
+            close_browser(p)
+            p:saveSetting("download_folder_template", previous_template)
+            if previous_vk == nil then
+                G_reader_settings:delSetting("virtual_keyboard_enabled")
+            else
+                G_reader_settings:saveSetting("virtual_keyboard_enabled", previous_vk)
+            end
+            if previous_dir then
+                G_reader_settings:saveSetting("download_dir", previous_dir)
+            else
+                G_reader_settings:delSetting("download_dir")
+            end
+            remove_temp_dir(dir)
+            c.finish()
+        end,
+    })
+    return steps
+end
+
 local EXTRA = {
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },
@@ -5600,6 +5928,7 @@ local EXTRA = {
     { name = "coverown", steps = coverown_steps },
     { name = "descsave", steps = descsave_steps },
     { name = "series", steps = series_steps },
+    { name = "routing", steps = routing_steps },
     { name = "pdflinks", steps = pdflinks_steps },
     { name = "customheaders", steps = customheaders_steps },
     { name = "streamresume", steps = streamresume_steps },

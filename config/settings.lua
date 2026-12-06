@@ -115,6 +115,10 @@ function Settings:initializeDefaults()
 	if self.data.save_book_description == nil then
 		self.data.save_book_description = true
 	end
+	-- Subfolders of the download folder, see utils/download_router.lua; empty for none
+	if self.data.download_folder_template == nil then
+		self.data.download_folder_template = ""
+	end
 
 	-- Font settings
 	for key, default_value in pairs(Constants.DEFAULT_FONT_SETTINGS) do

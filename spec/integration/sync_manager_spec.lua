@@ -82,7 +82,9 @@ describe("SyncManager", function()
 			getFileName = function(_, item)
 				return item.title
 			end,
-			getLocalDownloadPath = function(_, filename, filetype)
+			routed = {},
+			getLocalDownloadPath = function(self, filename, filetype, _, item)
+				self.routed[#self.routed + 1] = item
 				return "/sync/" .. filename .. "." .. filetype
 			end,
 			updateFieldInCatalog = function(self, server, name, value)
@@ -324,6 +326,7 @@ describe("SyncManager", function()
 					password = "secret",
 					catalog = SERVER_URL,
 					info = "A desert planet.",
+					base_dir = "/sync",
 				},
 			}, browser.pending_syncs)
 		end)
@@ -341,8 +344,11 @@ describe("SyncManager", function()
 
 		it("takes over the catalog's details and marks the catalog as synced", function()
 			server.raw_names = true
+			server.folder_template = "{Author}"
 
 			local browser = fill({ [SERVER_URL] = page({ book("Dune", BOOKS .. "dune.epub") }) })
+
+			assert.equals("{Author}", browser.root_catalog_folder_template)
 
 			assert.equals("reader", browser.root_catalog_username)
 			assert.equals("secret", browser.root_catalog_password)
@@ -351,6 +357,20 @@ describe("SyncManager", function()
 			assert.is_true(browser.root_catalog_raw_names)
 			assert.equals(server, browser.sync_server)
 			assert.same({ [SERVER_URL] = true }, browser.sync_server_list)
+		end)
+
+		it("forgets the subfolders of the catalog synced before, for one that has none of its own", function()
+			local browser = fill({ [SERVER_URL] = page({ book("Dune", BOOKS .. "dune.epub") }) },
+				{ root_catalog_folder_template = "{Catalog}" })
+
+			assert.is_nil(browser.root_catalog_folder_template)
+		end)
+
+		it("gives the book to the download path, which routes it into subfolders", function()
+			local browser = fill({ [SERVER_URL] = page({ book("Dune", BOOKS .. "dune.epub", { author = "Frank Herbert" }) }) })
+
+			assert.equals(1, #browser.routed)
+			assert.equals("Frank Herbert", browser.routed[1].author)
 		end)
 
 		it("remembers the newest book, to stop there next time", function()
@@ -441,6 +461,7 @@ describe("SyncManager", function()
 
 			assert.equals(1, #browser.pending_syncs)
 			assert.equals("https://pg.example.org/ebooks/1.epub", browser.pending_syncs[1].url)
+			assert.equals(pages[entry.url][2], browser.routed[1])
 		end)
 	end)
 
@@ -617,6 +638,20 @@ describe("SyncManager", function()
 				assert.equals(dir .. "/copies/Dune.epub", duplicates_to_return[1].file)
 				assert.equals("directory", require("lfs").attributes(dir .. "/copies", "mode"))
 			end)
+		end)
+
+		it("downloads each copy into a folder of copies next to its own book", function()
+			duplicates_to_return = {
+				{ file = dir .. "/Frank Herbert/Dune.epub", url = BOOKS .. "dune.epub" },
+				{ file = dir .. "/Brian Herbert/Dune.epub", url = BOOKS .. "prelude.epub" },
+			}
+			SyncManager.downloadPendingSyncs(browser)
+
+			ui:press(ui:last(), "Download copies")
+
+			assert.equals(dir .. "/Frank Herbert/copies/Dune.epub", duplicates_to_return[1].file)
+			assert.equals(dir .. "/Brian Herbert/copies/Dune.epub", duplicates_to_return[2].file)
+			assert.equals("directory", require("lfs").attributes(dir .. "/Brian Herbert/copies", "mode"))
 		end)
 	end)
 

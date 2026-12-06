@@ -303,6 +303,10 @@ function OPDS:showCoverCacheTTLDialog(on_change)
     SettingsDialogs.showCoverCacheTTLDialog(self, on_change)
 end
 
+function OPDS:showDownloadFolderTemplateDialog(on_change)
+    SettingsDialogs.showDownloadFolderTemplateDialog(self, on_change)
+end
+
 function OPDS:clearCoverCache()
     SettingsDialogs.clearCoverCache()
 end
