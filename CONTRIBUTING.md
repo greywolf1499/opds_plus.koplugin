@@ -272,6 +272,7 @@ opds_plus.koplugin/
 - **services/ota_updater.lua** and **ui/dialogs/update_dialog.lua**: The self-updater and its menu (see [SECURITY.md](SECURITY.md) for its trust model)
 - **services/cover_cache.lua**, **cover_loader.lua** and **image_loader.lua**: Cover downloading and caching
 - **ui/menus/**: List, grid and cover rendering
+- **ui/batch_download.lua**: Selecting books in a catalog and downloading many at once (the downloads themselves are in `core/download_manager.lua`)
 - **ui/dialogs/**: Book info, download, search and settings dialogs
 
 ### Release Archive

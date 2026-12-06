@@ -633,3 +633,61 @@ describe("NavigationHandler.genItemTableFromCatalog", function()
 		end)
 	end)
 end)
+
+-- What the menu button of a catalog does once its items are shown
+describe("NavigationHandler.applyCatalog", function()
+	local NavigationHandler, browser, calls
+
+	local function book(cover)
+		return { text = "Book", cover_url = cover, acquisitions = { { href = "/b.epub", type = "application/epub+zip" } } }
+	end
+
+	before_each(function()
+		helper.reset()
+		helper.stub("document/documentregistry", require("support.documentregistry").new())
+		helper.stub("core.feed_fetcher", {})
+		NavigationHandler = require("core.navigation_handler")
+		calls = {}
+		browser = {
+			catalog_title = "Fiction",
+			paths = {},
+			page_num = 2,
+			switchItemTable = function() end,
+			showFacetMenu = function()
+				calls[#calls + 1] = "facets"
+			end,
+			showCatalogMenu = function()
+				calls[#calls + 1] = "catalog menu"
+			end,
+			addSubCatalog = function(_, url)
+				calls[#calls + 1] = "add " .. url
+			end,
+		}
+	end)
+
+	after_each(helper.reset)
+
+	local function apply(items, facets, search)
+		assert.is_true(NavigationHandler.applyCatalog(items, facets, search, "/fiction", browser))
+		browser.onLeftButtonTap()
+		return calls[#calls]
+	end
+
+	it("shows the catalog menu for books without covers, which it offers to download", function()
+		assert.equal("catalog menu", apply({ book() }))
+		assert.equal("appbar.menu", browser.title_bar_left_icon)
+	end)
+
+	it("shows the catalog menu for covers", function()
+		assert.equal("catalog menu", apply({ { text = "Shelf", url = "/shelf", cover_url = "/c.jpg" } }))
+	end)
+
+	it("offers to add a feed of plain links as a catalog", function()
+		assert.equal("add /fiction", apply({ { text = "Shelf", url = "/shelf" } }))
+		assert.equal("plus", browser.title_bar_left_icon)
+	end)
+
+	it("shows the facets when the catalog has some", function()
+		assert.equal("facets", apply({ book() }, { Filters = {} }))
+	end)
+end)

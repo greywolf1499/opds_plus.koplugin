@@ -554,6 +554,42 @@ describe("KOReader contract", function()
 		end)
 	end)
 
+	describe("downloading many books at once", function()
+		local function source(relative)
+			return (read(KOREADER .. "/frontend/" .. relative):gsub("%-%-%[(=*)%[.-%]%1%]", ""):gsub("%-%-[^\n]*", ""))
+		end
+
+		-- downloadBatch shows its own message for each book and clears that callback before closing it
+		it("cancels a run when the message it shows is closed, also after the run", function()
+			local trapper = source("ui/trapper.lua")
+			assert.truthy(trapper:find("function Trapper:dismissableRunInSubprocess%(task, trap_widget_or_string"))
+			assert.truthy(trapper:find("trap_widget%.dismiss_callback = function%(%)%s+coroutine%.resume%(_coroutine, false%)"))
+			assert.is_nil(trapper:find("trap_widget%.dismiss_callback = nil"))
+			local infomessage = source("ui/widget/infomessage.lua")
+			assert.truthy(infomessage:find("if self%.dismiss_callback then%s+self%.dismiss_callback%(%)"))
+			assert.truthy(infomessage:find("function InfoMessage:onTapClose%(%)"))
+		end)
+
+		it("asks the menu for its menu button's action on each tap", function()
+			local menu = source("ui/widget/menu.lua")
+			assert.truthy(menu:find("left_icon_tap_callback = function%(%) self:onLeftButtonTap%(%) end"))
+		end)
+
+		it("sets the title the menu shows without redrawing it", function()
+			assert.truthy(source("ui/widget/menu.lua"):find("self%.title_bar:setTitle%(new_title, true%)"))
+			assert.truthy(source("ui/widget/titlebar.lua"):find("function TitleBar:setTitle%(title, no_refresh%)"))
+		end)
+
+		it("has a thick border for the box of a selected cover", function()
+			assert.truthy(source("ui/size.lua"):find("thick = Screen:scaleBySize%("))
+		end)
+
+		it("draws the ticks and boxes with a font of the fallbacks", function()
+			local font = source("ui/font.lua")
+			assert.truthy(font:find("\"freefont/FreeSans%.ttf\""))
+		end)
+	end)
+
 	describe("the input dialog of the download subfolders", function()
 		local source = read(KOREADER .. "/frontend/ui/widget/inputdialog.lua")
 

@@ -21,6 +21,7 @@ local N_ = _.ngettext
 local T = require("ffi/util").template
 
 local Constants = require("models.constants")
+local CatalogUtils = require("utils.catalog_utils")
 local HttpClient = require("services.http_client")
 local DownloadRouter = require("utils.download_router")
 local FileUtils = require("utils.file_utils")
@@ -318,13 +319,18 @@ end
 --   (series, series_index, language; see CatalogUtils.getBookMetadata), saved with the book; basic_auth_origin;
 --   base_dir, the download or sync folder a queued book was meant for, under which its subfolders may be made;
 --   library_id, the book's id in the ledger of downloaded books (see DownloadManager.bookId); record = false
---   to leave the ledger alone
+--   to leave the ledger alone; partial = true to write to local_path .. ".part", or the path of a file to
+--   write to, and move it to local_path only once all of the book arrived
 -- @return boolean True if download succeeded
 function DownloadManager.downloadFile(browser, local_path, remote_url, username, password, caller_callback, options)
 	logger.dbg("Downloading file", local_path, "from", remote_url)
 	local code, headers, status, info
 	local basic_auth_origin = options and options.basic_auth_origin
 	if basic_auth_origin == nil then basic_auth_origin = browser.root_catalog_url or false end
+	local write_path = local_path
+	if options and options.partial then
+		write_path = type(options.partial) == "string" and options.partial or local_path .. ".part"
+	end
 	local parsed = type(remote_url) == "string" and url.parse(remote_url)
 	if not parsed or not parsed.host then
 		logger.warn("DownloadManager:downloadFile: invalid download URL")
@@ -342,9 +348,9 @@ function DownloadManager.downloadFile(browser, local_path, remote_url, username,
 			return false
 		end
 		-- Create the file before asking the server, so that a place we can't write to fails at once, without a request
-		local file, open_error = io.open(local_path, "w")
+		local file, open_error = io.open(write_path, "w")
 		if not file then
-			logger.warn("DownloadManager:downloadFile: could not open", local_path, open_error)
+			logger.warn("DownloadManager:downloadFile: could not open", write_path, open_error)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Could not save file to:\n%1\n%2"),
 					BD.filepath(local_path),
@@ -370,7 +376,7 @@ function DownloadManager.downloadFile(browser, local_path, remote_url, username,
 				local handle = file
 				if not first_request then
 					local reopen_error
-					handle, reopen_error = io.open(local_path, "w")
+					handle, reopen_error = io.open(write_path, "w")
 					if not handle then
 						return nil, reopen_error
 					end
@@ -388,6 +394,24 @@ function DownloadManager.downloadFile(browser, local_path, remote_url, username,
 	end
 
 	if code == 200 then
+		if write_path ~= local_path then
+			local moved, move_error = os.rename(write_path, local_path)
+			if not moved then
+				-- Some file systems don't replace a file on rename
+				os.remove(local_path)
+				moved, move_error = os.rename(write_path, local_path)
+			end
+			if not moved then
+				util.removeFile(write_path)
+				logger.warn("DownloadManager:downloadFile: could not move", write_path, "to", local_path, move_error)
+				UIManager:show(InfoMessage:new {
+					text = T(_("Could not save file to:\n%1\n%2"),
+						BD.filepath(local_path),
+						move_error and move_error:match(": ([^:]+)$") or move_error or ""),
+				})
+				return false
+			end
+		end
 		logger.dbg("File downloaded to", local_path)
 		local save_metadata = not browser.settings or browser.settings.save_book_description ~= false
 		if save_metadata and options and (options.description or options.metadata) then
@@ -411,14 +435,14 @@ function DownloadManager.downloadFile(browser, local_path, remote_url, username,
 		return true
 	elseif code == Constants.HTTP_STATUS.FOUND and info.url:match("^https")
 		and headers and headers.location and headers.location:match("^http[^s]") then
-		util.removeFile(local_path)
+		util.removeFile(write_path)
 		UIManager:show(InfoMessage:new {
 			text = T(_("Insecure HTTPS → HTTP downgrade attempted by redirect from:\n\n'%1'\n\nto\n\n'%2'.\n\nPlease inform the server administrator that many clients disallow this because it could be a downgrade attack."),
 				BD.url(info.url), BD.url(headers.location)),
 			icon = "notice-warning",
 		})
 	else
-		util.removeFile(local_path)
+		util.removeFile(write_path)
 		logger.dbg("DownloadManager:downloadFile: Request failed:", status or code)
 		logger.dbg("DownloadManager:downloadFile: Response headers:", headers)
 		UIManager:show(InfoMessage:new {
@@ -650,6 +674,275 @@ function DownloadManager.addToDownloadQueue(browser, download_item)
 	download_item.base_dir = DownloadManager.getCurrentDownloadDir(browser)
 	table.insert(browser.downloads, download_item)
 	StateManager.getInstance():markDirty()
+end
+
+-- Formats offered by the books, one count per book, in the order the list first offers them
+local function countFiletypes(books)
+	local list, counts = {}, {}
+	for _, book in ipairs(books) do
+		local seen = {}
+		for _, link in ipairs(book.links) do
+			local filetype = link.filetype
+			if not seen[filetype] then
+				seen[filetype] = true
+				if not counts[filetype] then
+					counts[filetype] = { filetype = filetype, books = 0 }
+					list[#list + 1] = counts[filetype]
+				end
+				counts[filetype].books = counts[filetype].books + 1
+			end
+		end
+	end
+	return list, counts
+end
+
+--- What downloading the books of a list takes: a download for each book that is not on the device yet,
+-- in one format for all where the books have it. Works out the paths only; asks no server anything.
+-- @param browser table OPDSBrowser instance
+-- @param items table Items of the feed; those that are not books are left out
+-- @param opts table|nil filetype: the format to prefer, else the one most books have; include_downloaded:
+--   download the books on the device again; fresh: look for the books on the device again
+-- @return table { entries, books, downloaded, skipped, unavailable, filetypes = { { filetype, books } },
+--   filetype }. An entry has the title, file (nil when the server names it: then folder), folder, filetype,
+--   url, info, metadata, catalog, username, password, library_id, basic_auth_origin, base_dir and overwrite
+function DownloadManager.planBatch(browser, items, opts)
+	opts = opts or {}
+	local plan = { entries = {}, books = 0, downloaded = 0, skipped = 0, unavailable = 0 }
+	local books = {}
+	for _, item in ipairs(items or {}) do
+		if CatalogUtils.isBook(item) then
+			plan.books = plan.books + 1
+			local links = downloadLinks(item)
+			for _, link in ipairs(links) do
+				link.filetype = link.filetype:lower()
+			end
+			if #links == 0 then
+				plan.unavailable = plan.unavailable + 1
+			else
+				books[#books + 1] = { item = item, links = links }
+			end
+		end
+	end
+
+	local counts
+	plan.filetypes, counts = countFiletypes(books)
+	local preferred = opts.filetype and counts[opts.filetype] and opts.filetype
+	if not preferred then
+		local most
+		for _, count in ipairs(plan.filetypes) do
+			if not most or count.books > most.books then
+				most = count
+			end
+		end
+		preferred = most and most.filetype
+	end
+	plan.filetype = preferred
+
+	local base_dir = DownloadManager.getCurrentDownloadDir(browser)
+	local origin = RequestHeaders.originKey(browser.root_catalog_url) or false
+	local planned_urls, planned_files = {}, {}
+	for _, book in ipairs(books) do
+		local item = book.item
+		local found = DownloadManager.findDownloaded(browser, item, opts.fresh)
+		if found then
+			plan.downloaded = plan.downloaded + 1
+		end
+		if found and not opts.include_downloaded then
+			plan.skipped = plan.skipped + 1
+		else
+			local link = book.links[1]
+			for _, candidate in ipairs(book.links) do
+				if candidate.filetype == preferred then
+					link = candidate
+					break
+				end
+			end
+			local filename = browser.getFileName and browser:getFileName(item)
+			local file = filename
+				and DownloadManager.getLocalDownloadPath(browser, filename, link.filetype, link.href, item)
+			if not planned_urls[link.href] and not (file and planned_files[file]) then
+				planned_urls[link.href] = true
+				if file then
+					planned_files[file] = true
+				end
+				plan.entries[#plan.entries + 1] = {
+					title = item.title or item.text,
+					file = file or nil,
+					folder = DownloadManager.getDownloadFolder(browser, item, link.filetype),
+					filetype = link.filetype,
+					url = link.href,
+					info = CatalogUtils.getDescription(item),
+					metadata = CatalogUtils.getBookMetadata(item),
+					catalog = browser.root_catalog_title,
+					username = browser.root_catalog_username,
+					password = browser.root_catalog_password,
+					library_id = DownloadManager.bookId(browser, item),
+					basic_auth_origin = origin,
+					base_dir = base_dir,
+					overwrite = found and true or nil,
+				}
+			end
+		end
+	end
+	return plan
+end
+
+-- Where a book of a batch goes: its file, or for one the server names, the server's name in its folder
+local function batchFile(browser, entry)
+	return entry.file or pathIn(entry.folder, browser:getServerFileName(entry.url, entry.filetype), entry.base_dir)
+end
+
+local BATCH_PARTIAL = "opds_plus_download.part"
+
+--- Downloads the books of a plan one after the other, each in a subprocess the user can cancel by a tap,
+-- which stops the batch. Each book is written to a partial file first, so that a cancelled one leaves
+-- nothing behind. Must run in Trapper:wrap.
+-- @param browser table OPDSBrowser instance
+-- @param entries table Entries of DownloadManager.planBatch
+-- @return table { downloaded, present, failed = entries, cancelled = boolean }
+function DownloadManager.downloadBatch(browser, entries)
+	local result = { downloaded = {}, present = {}, failed = {}, cancelled = false }
+	local recorded = 0
+	local function record(path, entry)
+		LocalLibrary.record(path, entry.url, entry.library_id)
+		recorded = recorded + 1
+	end
+
+	local info
+	local function closeInfo()
+		if info then
+			-- Trapper's callback would resume this coroutine, as if the user tapped
+			info.dismiss_callback = nil
+			UIManager:close(info)
+		end
+	end
+
+	for index, entry in ipairs(entries) do
+		local progress = InfoMessage:new {
+			text = T(_("Downloading book %1 of %2… (tap to cancel)\n\n%3"), index, #entries,
+				BD.auto(entry.title or "")),
+		}
+		UIManager:show(progress)
+		closeInfo()
+		info = progress
+		UIManager:forceRePaint()
+
+		local partial = entry.file and entry.file .. ".part" or pathIn(entry.folder, BATCH_PARTIAL, entry.base_dir)
+		local existed = entry.file and lfs.attributes(entry.file, "mode") == "file"
+		local completed, path, status = Trapper:dismissableRunInSubprocess(function()
+			local file = batchFile(browser, entry)
+			if not entry.overwrite and lfs.attributes(file, "mode") == "file" then
+				return file, "present"
+			end
+			local ok = DownloadManager.downloadFile(browser, file, entry.url, entry.username, entry.password, nil, {
+				description = entry.info,
+				metadata = entry.metadata,
+				basic_auth_origin = entry.basic_auth_origin or false,
+				base_dir = entry.base_dir,
+				record = false,
+				partial = partial,
+			})
+			return file, ok and "done" or "failed"
+		end, info)
+
+		if completed then
+			if status == "done" then
+				result.downloaded[#result.downloaded + 1] = entry
+				record(path, entry)
+			elseif status == "present" then
+				result.present[#result.present + 1] = entry
+				record(path, entry)
+			else
+				result.failed[#result.failed + 1] = entry
+			end
+		else
+			-- The book may have been moved into place just before the tap
+			if entry.file and not existed and lfs.attributes(entry.file, "mode") == "file"
+				and not lfs.attributes(partial, "mode") then
+				result.downloaded[#result.downloaded + 1] = entry
+				record(entry.file, entry)
+			end
+			util.removeFile(partial)
+			result.cancelled = true
+			break
+		end
+	end
+	closeInfo()
+
+	if recorded > 0 then
+		LocalLibrary.flush()
+		if browser.refreshDownloaded then
+			browser:refreshDownloaded()
+		end
+	end
+
+	local lines = {}
+	if result.cancelled then
+		lines[#lines + 1] = _("Download cancelled.")
+	end
+	local function count(list, text)
+		if #list > 0 then
+			lines[#lines + 1] = T(text, #list)
+		end
+	end
+	count(result.downloaded, N_("1 book downloaded", "%1 books downloaded", #result.downloaded))
+	count(result.present, N_("1 book was on the device already", "%1 books were on the device already",
+		#result.present))
+	count(result.failed, N_("1 book could not be downloaded", "%1 books could not be downloaded", #result.failed))
+	if #result.failed > 0 then
+		UIManager:show(ConfirmBox:new {
+			text = table.concat(lines, "\n"),
+			ok_text = _("Add to Downloads"),
+			ok_callback = function()
+				DownloadManager.queueBatch(browser, result.failed)
+			end,
+		})
+	elseif #lines > 0 then
+		UIManager:show(InfoMessage:new { text = table.concat(lines, "\n") })
+	end
+	return result
+end
+
+--- Adds the books of a plan to Downloads, each once, for its own catalog and download folder.
+-- @param browser table OPDSBrowser instance
+-- @param entries table Entries of DownloadManager.planBatch
+-- @return number Books added
+function DownloadManager.queueBatch(browser, entries)
+	local queued = {}
+	for _, item in ipairs(browser.downloads) do
+		queued[item.file] = true
+	end
+	local added = 0
+	for _, entry in ipairs(entries) do
+		local file = batchFile(browser, entry)
+		if not queued[file] then
+			queued[file] = true
+			table.insert(browser.downloads, {
+				file = file,
+				url = entry.url,
+				info = entry.info,
+				metadata = entry.metadata,
+				catalog = entry.catalog,
+				username = entry.username,
+				password = entry.password,
+				library_id = entry.library_id,
+				basic_auth_origin = entry.basic_auth_origin,
+				base_dir = entry.base_dir,
+			})
+			added = added + 1
+		end
+	end
+	if added > 0 then
+		StateManager.getInstance():markDirty()
+		UIManager:show(InfoMessage:new {
+			text = T(N_("1 book added to Downloads", "%1 books added to Downloads", added), added),
+		})
+	else
+		UIManager:show(InfoMessage:new {
+			text = N_("This book is in Downloads already.", "These books are in Downloads already.", #entries),
+		})
+	end
+	return added
 end
 
 -- Remove item from download queue

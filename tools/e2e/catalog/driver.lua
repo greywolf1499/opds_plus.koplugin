@@ -2680,13 +2680,13 @@ local function coverown_steps()
 end
 
 -- Taps the first button below `root` whose text contains `fragment`.
-local function press_button(root, fragment)
+local function press_button(root, fragment, exact)
     local seen = {}
     local function walk(widget)
         if type(widget) ~= "table" or seen[widget] then return false end
         seen[widget] = true
         if type(widget.text) == "string" and type(widget.callback) == "function"
-            and widget.text:find(fragment, 1, true) then
+            and (exact and widget.text == fragment or not exact and widget.text:find(fragment, 1, true)) then
             widget.callback()
             return true
         end
@@ -6100,6 +6100,190 @@ local function badges_steps()
     return steps
 end
 
+local function batch_steps()
+    local c = checker("batch")
+    local StateManager = require("core.state_manager")
+    local p, b, dir, previous_dir, previous_mode, downloads_before, planned
+
+    local function top()
+        local stack = UIManager._window_stack
+        return stack[#stack] and stack[#stack].widget
+    end
+
+    local function window_with_title(fragment)
+        for _, entry in ipairs(UIManager._window_stack) do
+            local title = type(entry.widget) == "table" and entry.widget.title
+            if type(title) == "string" and title:find(fragment, 1, true) then return entry.widget end
+        end
+    end
+
+    -- The marks drawn on covers: the boxes of the books selected and not, and the ✓ of books on the device
+    local function marks()
+        local found, seen = { selected = 0, unselected = 0, downloaded = 0 }, {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return end
+            seen[widget] = true
+            local text = widget[1]
+            if type(text) == "table" and text.text == "✓" and text.fgcolor then
+                if widget.overlap_align == "left" then
+                    local key = tonumber(text.fgcolor.a) == 0 and "selected" or "unselected"
+                    found[key] = found[key] + 1
+                elseif widget.overlap_align == "right" then
+                    found.downloaded = found.downloaded + 1
+                end
+            end
+            for _, child in ipairs(widget) do walk(child) end
+        end
+        walk(b)
+        return found
+    end
+
+    local function has_button(root, fragment)
+        local seen = {}
+        local function walk(widget)
+            if type(widget) ~= "table" or seen[widget] then return false end
+            seen[widget] = true
+            if type(widget.text) == "string" and type(widget.callback) == "function"
+                and widget.text:find(fragment, 1, true) then
+                return true
+            end
+            for _, child in ipairs(widget) do
+                if walk(child) then return true end
+            end
+            return false
+        end
+        return walk(root)
+    end
+
+    local function books_on_page()
+        local n = 0
+        local first = ((b.page or 1) - 1) * b.perpage
+        for index = first + 1, math.min(first + b.perpage, #b.item_table) do
+            local item = b.item_table[index]
+            if item.acquisitions and #item.acquisitions > 0 then n = n + 1 end
+        end
+        return n
+    end
+
+    local steps = {
+        function()
+            current = "batch"
+            p = plugin()
+            close_window_with_text("Documents will be rendered")
+            close_browser(p)
+            dir = fresh_dir()
+            previous_dir = G_reader_settings:readSetting("download_dir")
+            G_reader_settings:saveSetting("download_dir", dir)
+            previous_mode = StateManager.getInstance():getDisplayMode()
+            StateManager.getInstance():setDisplayMode("grid")
+            downloads_before = #p.downloads
+            b = open_browser()
+            b:onMenuSelect(find_item(b, "Mock Library"))
+        end,
+        function()
+            b:onMenuSelect(find_item(b, "Series and authors"))
+        end,
+        function(advance)
+            UIManager:scheduleIn(2, function()
+                -- The menu button of a catalog with books offers both ways
+                b.onLeftButtonTap()
+                local menu = top()
+                c.check("menu.download_all_offered", has_button(menu, "Download all books"))
+                c.check("menu.select_pressed", press_button(menu, "Select books") == true)
+                c.check("select.started", b.selection ~= nil)
+                c.check("select.title", b.title_bar.title == "Tap books to select them", b.title_bar.title)
+                local drawn = marks()
+                c.check("select.empty_boxes", drawn.unselected == books_on_page() and drawn.selected == 0,
+                    drawn.unselected .. "/" .. drawn.selected .. " of " .. books_on_page())
+                -- Taps and long-presses select books instead of opening them
+                b:onMenuSelect(find_item(b, "Dune"))
+                b:onMenuHold(find_item(b, "Treasure Island"))
+                c.check("select.count", b.selection and b.selection.count == 2)
+                c.check("select.no_dialog", b.book_info_dialog == nil or not UIManager:isWidgetShown(b.book_info_dialog))
+                c.check("select.title_counts", b.title_bar.title == "2 books selected", b.title_bar.title)
+                UIManager:scheduleIn(1, function()
+                    drawn = marks()
+                    c.check("select.boxes_ticked", drawn.selected == 2, drawn.selected)
+                    shot("batch_select")
+                    -- The list view marks the same books, and keeps the selection
+                    StateManager.getInstance():setDisplayMode("list")
+                    b:updateItems(1)
+                    UIManager:scheduleIn(2, function()
+                        drawn = marks()
+                        c.check("select.list_boxes", b._last_display_mode == "list" and drawn.selected == 2,
+                            tostring(b._last_display_mode) .. " " .. drawn.selected)
+                        c.check("select.list_title", b.title_bar.title == "2 books selected", b.title_bar.title)
+                        shot("batch_select_list")
+                        StateManager.getInstance():setDisplayMode("grid")
+                        b:updateItems(1)
+                        UIManager:scheduleIn(1, advance)
+                    end)
+                end)
+            end)
+            return "async"
+        end,
+        function(advance)
+            b.onLeftButtonTap()
+            c.check("selected.menu_offers", press_button(top(), "Download selected (2)") == true)
+            local confirm = window_with_title("Download 2 books to:")
+            c.check("confirm.shown", confirm ~= nil, top() and top().title)
+            UIManager:scheduleIn(1, function()
+                shot("batch_confirm")
+                advance()
+            end)
+            return "async"
+        end,
+        function(advance)
+            c.check("confirm.download_pressed", press_button(window_with_title("Download 2 books to:"), "Download", true) == true)
+            c.check("confirm.selection_ended", b.selection == nil)
+            wait_for(function() return window_has_text("2 books downloaded") end, 60, function(done)
+                c.check("download.summary", done, toasts[#toasts])
+                close_window_with_text("2 books downloaded")
+                c.check("download.dune_saved", find_book(dir, "Dune") ~= nil)
+                c.check("download.treasure_saved", find_book(dir, "Treasure Island") ~= nil)
+                c.check("download.no_part_files", count_files(dir, ".part") == 0)
+                c.check("download.only_selected", count_files(dir, ".epub") == 2, count_files(dir, ".epub"))
+                wait_for(function() return marks().downloaded == 2 end, 5, function(marked)
+                    c.check("download.marked", marked, marks().downloaded)
+                    c.check("download.title_back", b.title_bar.title == b.catalog_title, b.title_bar.title)
+                    advance()
+                end)
+            end)
+            return "async"
+        end,
+        function()
+            -- Download all leaves the books on the device out; added to Downloads instead, they wait there
+            b.onLeftButtonTap()
+            c.check("all.pressed", press_button(top(), "Download all books") == true)
+            local confirm = window_with_title("books on the device are left out")
+            c.check("all.leaves_out_downloaded", confirm ~= nil and confirm.title:find("2 books on the device", 1, true)
+                ~= nil, confirm and confirm.title)
+            planned = confirm and tonumber(confirm.title:match("Download (%d+) books")) or 0
+            c.check("all.plans_the_rest", planned > 0, confirm and confirm.title)
+            reset_toasts()
+            c.check("all.add_pressed", press_button(confirm, "Add to Downloads") == true)
+            c.check("all.queued", #p.downloads == downloads_before + planned, #p.downloads)
+            c.check("all.toast", window_has_text(planned .. " books added to Downloads"))
+            close_window_with_text("added to Downloads")
+        end,
+        function()
+            for index = #p.downloads, downloads_before + 1, -1 do
+                table.remove(p.downloads, index)
+            end
+            close_browser(p)
+            StateManager.getInstance():setDisplayMode(previous_mode)
+            if previous_dir then
+                G_reader_settings:saveSetting("download_dir", previous_dir)
+            else
+                G_reader_settings:delSetting("download_dir")
+            end
+            remove_temp_dir(dir)
+            c.finish()
+        end,
+    }
+    return steps
+end
+
 local EXTRA = {
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },
@@ -6135,6 +6319,7 @@ local EXTRA = {
     { name = "customheaders", steps = customheaders_steps },
     { name = "streamresume", steps = streamresume_steps },
     { name = "badges", steps = badges_steps },
+    { name = "batch", steps = batch_steps },
     { name = "delsettings", steps = delsettings_steps },
     { name = "parandroid", steps = parandroid_steps },
 }

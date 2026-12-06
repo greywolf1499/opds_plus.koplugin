@@ -76,4 +76,30 @@ describe("OPDSCoverMenu without covers", function()
 
 		assert.is_nil(dune.mandatory_func())
 	end)
+
+	it("shows a box for each book while books are selected, ticked for those selected", function()
+		local dune = { text = "Dune", acquisitions = { { href = "/dune.epub" } } }
+		local emma = { text = "Emma", acquisitions = { { href = "/emma.epub" } } }
+		local shelf = { text = "Shelf", url = "/shelf", mandatory = "12" }
+		local selected = {}
+		local list = menu({ dune, emma, shelf }, { [dune] = true })
+		function list:selectionMark(item)
+			if self.selecting then
+				return selected[item] == true
+			end
+		end
+
+		list:updateItems(1)
+		assert.equals("✓", dune.mandatory_func())
+		assert.is_nil(emma.mandatory_func())
+
+		list.selecting = true
+		selected[emma] = true
+		assert.equals("✓ ☐", dune.mandatory_func())
+		assert.equals("☑", emma.mandatory_func())
+		assert.is_nil(shelf.mandatory_func)
+
+		list.selecting = false
+		assert.equals("✓", dune.mandatory_func())
+	end)
 end)

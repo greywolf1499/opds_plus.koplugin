@@ -154,6 +154,10 @@ function OPDSListMenuItem:init()
     if self.menu and self.menu.isDownloaded and self.menu:isDownloaded(self.entry) then
         cover_widget = UIUtils.markDownloaded(cover_widget, self.cover_width, self.cover_height)
     end
+    local selected = self.menu and self.menu.selectionMark and self.menu:selectionMark(self.entry)
+    if selected ~= nil then
+        cover_widget = UIUtils.markSelected(cover_widget, self.cover_width, self.cover_height, selected)
+    end
 
     -- Calculate spacing and dimensions
     local top_padding = COVER_CONFIG.item_top_padding

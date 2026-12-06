@@ -361,4 +361,19 @@ function CatalogUtils.getBookMetadata(item)
 	return next(metadata) and metadata or nil
 end
 
+--- Whether an item of a feed is a book, with links to get it, rather than a link to another feed
+function CatalogUtils.isBook(item)
+	return type(item) == "table" and type(item.acquisitions) == "table" and #item.acquisitions > 0
+end
+
+--- Whether a list of items of a feed has a book in it
+function CatalogUtils.hasBooks(items)
+	for __, item in ipairs(type(items) == "table" and items or {}) do
+		if CatalogUtils.isBook(item) then
+			return true
+		end
+	end
+	return false
+end
+
 return CatalogUtils

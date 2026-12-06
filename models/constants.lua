@@ -135,6 +135,7 @@ local Constants = {
 		SEARCH = "\u{f002}",  -- Search icon
 		FILTER = "\u{f0b0}",  -- Filter icon
 		DOWNLOAD = "\u{2B07}", -- Downwards arrow
+		SELECT = "\u{2611}", -- Ballot box with check, drawn by the bundled FreeSans font
 		STREAM_START = "\u{23EE}", -- Double triangle left
 		STREAM_NEXT = "\u{23E9}", -- Double triangle right
 		STREAM_RESUME = "\u{25B6}", -- Play triangle
