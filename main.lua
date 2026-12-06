@@ -259,32 +259,32 @@ function OPDS:addToMainMenu(menu_items)
     end
 end
 
-function OPDS:showCoverSizeMenu()
-    SettingsDialogs.showCoverSizeMenu(self)
+function OPDS:showCoverSizeMenu(on_change)
+    SettingsDialogs.showCoverSizeMenu(self, on_change)
 end
 
 function OPDS:showCustomSizeDialog()
     SettingsDialogs.showCustomSizeDialog(self)
 end
 
-function OPDS:showFontSelectionMenu(setting_key, title)
-    SettingsDialogs.showFontSelectionMenu(self, setting_key, title)
+function OPDS:showFontSelectionMenu(setting_key, title, on_change)
+    SettingsDialogs.showFontSelectionMenu(self, setting_key, title, on_change)
 end
 
-function OPDS:showSizeSelectionMenu(setting_key, title, min_size, max_size, default_size)
-    SettingsDialogs.showSizeSelectionMenu(self, setting_key, title, min_size, max_size, default_size)
+function OPDS:showSizeSelectionMenu(setting_key, title, min_size, max_size, default_size, on_change)
+    SettingsDialogs.showSizeSelectionMenu(self, setting_key, title, min_size, max_size, default_size, on_change)
 end
 
-function OPDS:showGridLayoutMenu()
-    SettingsDialogs.showGridLayoutMenu(self)
+function OPDS:showGridLayoutMenu(on_change)
+    SettingsDialogs.showGridLayoutMenu(self, on_change)
 end
 
 function OPDS:showGridColumnsMenu()
     SettingsDialogs.showGridColumnsMenu(self)
 end
 
-function OPDS:showGridBorderMenu()
-    SettingsDialogs.showGridBorderMenu(self)
+function OPDS:showGridBorderMenu(on_change)
+    SettingsDialogs.showGridBorderMenu(self, on_change)
 end
 
 function OPDS:showGridBorderSizeMenu()
@@ -295,12 +295,12 @@ function OPDS:showGridBorderColorMenu()
     SettingsDialogs.showGridBorderColorMenu(self)
 end
 
-function OPDS:showCoverCacheSizeDialog()
-    SettingsDialogs.showCoverCacheSizeDialog(self)
+function OPDS:showCoverCacheSizeDialog(on_change)
+    SettingsDialogs.showCoverCacheSizeDialog(self, on_change)
 end
 
-function OPDS:showCoverCacheTTLDialog()
-    SettingsDialogs.showCoverCacheTTLDialog(self)
+function OPDS:showCoverCacheTTLDialog(on_change)
+    SettingsDialogs.showCoverCacheTTLDialog(self, on_change)
 end
 
 function OPDS:clearCoverCache()

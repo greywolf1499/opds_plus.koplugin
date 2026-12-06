@@ -23,19 +23,19 @@ own headers. Add them in the catalog's **Edit** dialog under **Headers**: see
 ## Covers
 
 - **No covers at all**: some catalogs don't provide cover images. If a catalog that has covers shows none, turn
-  off **Settings → Cover Settings → Parallel Cover Downloads** and open the page again.
-- **Old covers**: **Settings → Cover Settings → Advanced → Clear Cover Cache**.
+  off **Settings → Covers → Parallel cover downloads** and open the page again.
+- **Old covers**: **Settings → Covers → Cover cache → Clear cover cache**.
 - **Covers reload after changing a login or headers**: caches are separated by
   authentication context. Old unscoped cover entries are ignored; normal cache limits still apply.
   Header changes can also invalidate other catalogs' entries because redirects may use those headers.
-- **Slow keys while covers arrive**: keep **Parallel Cover Downloads** enabled if your device supports it.
+- **Slow keys while covers arrive**: keep **Parallel cover downloads** enabled if your device supports it.
   OPDS Plus yields between cover updates and pauses new decoding briefly during key/touch activity;
   downloads already in progress continue. A single slow decode or screen refresh still takes time.
   With parallel downloads disabled, a network request can still block input.
 - **Neighboring covers are not prefetched**: this is off by default. Enable **Prefetch
-  Neighboring Covers**, **Enable Cover Cache** and **Parallel Cover Downloads**. Warming only runs while the
-  cover view is foreground, its visible covers are ready, and input is idle. It is skipped when background
-  processes are unavailable; normal visible-cover loading still has its serial fallback.
+  neighboring covers**, **Enable cover cache** and **Parallel cover downloads** (all under **Settings → Covers**).
+  Warming only runs while the cover view is foreground, its visible covers are ready, and input is idle. It is
+  skipped when background processes are unavailable; normal visible-cover loading still has its serial fallback.
 
 ## Downloads
 
@@ -62,7 +62,7 @@ was interrupted, rename `opds_plus.koplugin.bak` back to `opds_plus.koplugin` in
 
 ## Reporting a problem
 
-1. Turn on **Settings → Developer → Debug Mode** for more detailed logging.
+1. Turn on **Settings → Developer → Debug mode** for more detailed logging.
 2. Repeat what went wrong.
 3. Open an [issue](https://github.com/greywolf1499/opds_plus.koplugin/issues) with your KOReader and OPDS Plus
    versions (**Settings → About OPDS Plus**), the server you use, and the lines of KOReader's `crash.log` from

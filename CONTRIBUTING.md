@@ -53,7 +53,7 @@ Before creating bug reports, please check the existing issues to avoid duplicate
 - **KOReader version** and device information
 - **OPDS Plus version** (found in Settings → About)
 - **OPDS catalog** you were browsing when the issue occurred
-- **Log files** if available (enable Debug Mode in Developer settings)
+- **Log files** if available (enable **Settings → Developer → Debug mode**)
 
 ### Suggesting Enhancements
 
@@ -221,7 +221,7 @@ their `raw.githubusercontent.com` address on `main`.
    ```
 
 4. **Enable Debug Mode:**
-   - In KOReader: OPDS Plus → Settings → Developer → Debug Mode
+   - In KOReader: OPDS Plus Catalog → Settings → Developer → Debug mode
    - This enables detailed logging for development
 
 5. **Set up the test tools** (once; see [Automated Tests](#automated-tests)):

@@ -1749,7 +1749,7 @@ local function coverprefetch_steps()
         for _, name in ipairs(settings) do previous[name] = p:getSetting(name) end
         old_mode = StateManager.getInstance():getDisplayMode()
         StateManager.getInstance():setDisplayMode("grid")
-        entry = assert(find_menu_entry(p, { "Settings", "Cover Settings", "Prefetch Neighboring Covers" }))
+        entry = assert(find_menu_entry(p, { "Settings", "Covers", "Prefetch neighboring covers" }))
         c.check("default_off", p:getSetting("cover_prefetch_enabled") == false and not entry.checked_func())
         p:saveSetting("cover_cache_enabled", true)
         p:saveSetting("cover_parallel_downloads", true)
@@ -2045,7 +2045,7 @@ local function covergate_steps()
             fresh:initializeDefaults()
             c.check("stored_off_is_kept", fresh.data.cover_parallel_downloads == false, fresh.data.cover_parallel_downloads)
 
-            entry = find_menu_entry(p, { "Settings", "Cover Settings", "Parallel Cover Downloads" })
+            entry = find_menu_entry(p, { "Settings", "Covers", "Parallel cover downloads" })
             c.check("menu_entry_exists", entry ~= nil)
             assert(entry, "no Parallel Cover Downloads entry in the settings menu")
             c.check("menu_entry_checked_by_default", entry.checked_func() == true, entry.checked_func())
@@ -2162,7 +2162,7 @@ local function parandroid_steps()
     }
 end
 
--- The "Default Catalog" setting (#89): menu entry, launch behaviour, Back, edit, delete, offline ----------------
+-- The "Default catalog" setting (#89): menu entry, launch behaviour, Back, edit, delete, offline ----------------
 
 local function defaultcat_steps()
     local c = checker("defaultcat")
@@ -2190,9 +2190,9 @@ local function defaultcat_steps()
 
     -- The entry has no fixed text because it shows the current choice.
     local function default_entry()
-        local settings = find_menu_entry(p, { "Settings" })
+        local settings = find_menu_entry(p, { "Settings", "Catalogs" })
         for _, item in ipairs(settings and settings.sub_item_table or {}) do
-            if item.text_func and item.text_func():find("Default Catalog", 1, true) then return item end
+            if item.text_func and item.text_func():find("Default catalog", 1, true) then return item end
         end
     end
 
@@ -2243,7 +2243,7 @@ local function defaultcat_steps()
             local none, pick = radio(items, NONE_TEXT), radio(items, target.title)
             c.check("A.none_is_marked_at_first", none ~= nil and none.checked_func() == true and pick ~= nil
                 and pick.checked_func() == false)
-            c.check("A.entry_text_without_default", entry and entry.text_func() == "Default Catalog",
+            c.check("A.entry_text_without_default", entry and entry.text_func() == "Default catalog",
                 entry and entry.text_func())
 
             reset_toasts()
@@ -2251,7 +2251,7 @@ local function defaultcat_steps()
             c.check("A.pick_marks_the_catalog", target.is_default == true and other.is_default == nil)
             c.check("A.pick_moves_the_radio_mark", pick ~= nil and pick.checked_func() == true and none ~= nil
                 and none.checked_func() == false)
-            c.check("A.entry_text_names_the_default", entry and entry.text_func() == "Default Catalog: Mock Default Pick",
+            c.check("A.entry_text_names_the_default", entry and entry.text_func() == "Default catalog: Mock Default Pick",
                 entry and entry.text_func())
             c.check("A.pick_toast", toast_has("Mock Default Pick will open"), toasts[#toasts])
             c.check("A.pick_is_saved", settings_file_text():find("is_default", 1, true) ~= nil)
@@ -2305,10 +2305,10 @@ local function defaultcat_steps()
             c.check("C.makes_no_request", fetches.n == 0, fetches.n)
             close_browser(p)
         end,
-        -- D: the "Browse Catalogs" menu entry opens it too, but the hidden browser that sync creates must not
+        -- D: the "Browse catalogs" menu entry opens it too, but the hidden browser that sync creates must not
         function()
             target.is_default = true
-            find_menu_entry(p, { "Browse Catalogs" }).callback()
+            find_menu_entry(p, { "Browse catalogs" }).callback()
             b = p.opds_browser
         end,
         function()
@@ -2483,7 +2483,7 @@ local function navcovers_steps()
             return "async"
         end,
         function()
-            entry = find_menu_entry(p, { "Settings", "Cover Settings", "Thumbnails on Navigation Entries" })
+            entry = find_menu_entry(p, { "Settings", "Appearance", "Thumbnails on navigation entries" })
             c.check("menu_entry_exists", entry ~= nil)
             assert(entry, "no Thumbnails on Navigation Entries entry in the settings menu")
             c.check("menu_entry_checked_by_default", entry.checked_func() == true, entry.checked_func())
@@ -2772,7 +2772,7 @@ local function descsave_steps()
             G_reader_settings:saveSetting("download_dir", dir)
             server = add_server(p, "Mock Descriptions", "/opds/desc")
 
-            local entry = find_menu_entry(p, { "Settings", "Save Description with Downloads" })
+            local entry = find_menu_entry(p, { "Settings", "Downloads", "Save description with downloads" })
             c.check("setting.has_a_menu_entry", entry ~= nil)
             c.check("setting.default_is_on", p:getSetting("save_book_description") == true,
                 p:getSetting("save_book_description"))
