@@ -47,6 +47,22 @@ information and when saving a new description. Existing downloaded-book descript
 - **Use server filenames** (in a catalog's **Edit** dialog) keeps the server's file name instead of
   "Author - Title".
 
+### Books on the device
+
+A book that is on the device has a ✓ in the top right corner of its cover in List and Grid View, or at the end of
+its row in a catalog without covers. Its details start with **Open**, which closes the catalog and opens the book.
+**Download** is still there and asks before replacing the file.
+
+- OPDS Plus remembers where it saved each book, whether from its details, the **Downloads** list or a sync. A book
+  is recognized by its server and id, or by its download link, so it is marked in search results and other
+  feeds too.
+- It also looks where a download would save the book now (download folder, sync folder and download subfolders),
+  so books downloaded before 1.7.0 are found as well. With **Use server filenames** only remembered books are found,
+  as the name comes from the server.
+- A deleted or moved book loses its mark when the catalog page is loaded again. A book on a memory card that is not
+  mounted is kept.
+- **Downloads → Mark downloaded books** (on by default) turns the marks off. **Open** is still offered.
+
 ### Download subfolders
 
 **Downloads → Download subfolders** saves each book in subfolders of the download folder, named after the
@@ -163,6 +179,7 @@ goes up one level (and closes the browser at the top), and **Home** closes the b
 ## Where things are kept
 
 - Settings, catalogs (with their passwords and headers) and download history: `<KOReader folder>/settings/opdsplus.lua`.
+- Where downloaded books were saved (at most 5000, without their download links): `<KOReader folder>/settings/opdsplus_library.lua`.
 - Cached covers: `<KOReader folder>/cache/opds_plus/`.
 
 KOReader's plugin manager can remove both (**Disable plugin and delete settings** or **Delete plugin and

@@ -240,6 +240,7 @@ function SyncManager.fillPendingSyncs(browser, server)
 								catalog = server.url,
 								info = CatalogUtils.getDescription(item),
 								metadata = CatalogUtils.getBookMetadata(item),
+								library_id = DownloadManager.bookId(browser, item),
 								-- Pending syncs are kept: the sync folder may change before they are downloaded
 								base_dir = browser.settings.sync_dir,
 							})

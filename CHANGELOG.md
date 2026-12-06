@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ### Added
 
+- **Downloaded Books Marked**: A book that is on the device has a ✓ in the corner of its cover in List and Grid View, and at the end of its row in a catalog without covers. Its details offer **Open**, which closes the catalog and opens the book; **Download** stays and asks before replacing the file. OPDS Plus remembers where it saved each book (single downloads, the **Downloads** list and sync) by its server and id or its download link, in `settings/opdsplus_library.lua` without the links themselves, and also looks where a download would save it now, so books downloaded before 1.7.0 count too. A book deleted from the device loses its mark. Turn the marks off with **Downloads → Mark downloaded books**.
 - **Download Subfolders**: **Downloads → Download subfolders** saves books in subfolders named after them, such as `Author/Series/`. Pick a ready-made layout or write a template with `{Catalog}`, `{Author}`, `{Series}`, `{SeriesIndex}`, `{Title}`, `{Language}` and `{Format}`; a part in `[ ]` is left out when the book has nothing for it. A catalog can have its own subfolders in its **Edit** dialog, which sync uses too. Folder names are made safe for FAT and Windows, and folders are only made inside a download or sync folder that exists. Off by default.
 - **Series and Language Saved with Downloads**: **Downloads → Save catalog metadata with downloads** (formerly **Save description with downloads**) also saves the series, the book's number in it and the language a catalog gives, so they show in KOReader's **Book information** and series views. Only properties the book leaves blank are filled; a series number is saved only when it is a plain number. Queued downloads and synced books get them too.
 
@@ -18,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ### Fixed
 
+- **Resume in Book Details**: The details of a streamed book whose catalog gives the page last read show **Resume (N)** again. The row was added without its button, so nothing was drawn.
 - **Updates on Kindle and Kobo**: **Check for updates** no longer answers "OPDS Plus can't tell where it is installed" where KOReader runs from its own folder (Kindle, Kobo and other e-readers), whose plugin and data paths are relative. The updater now resolves them against KOReader's working directory before its strict path checks. Versions up to 1.6.0 can't update themselves on these devices: install this release by hand once. Fixes #142.
 - **Downloads List Credentials**: **Download** on a single book in the **Downloads** list now sends the username and password of the catalog the book was queued from. It used to check them against the catalog opened last instead, so a book from a protected catalog failed with an authentication error when no catalog had been opened yet, or the last one was on another server. **Download all** was not affected.
 

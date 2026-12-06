@@ -115,6 +115,10 @@ function Settings:initializeDefaults()
 	if self.data.save_book_description == nil then
 		self.data.save_book_description = true
 	end
+	-- Mark the books of a feed that are on the device, and offer to open them
+	if self.data.show_downloaded_badge == nil then
+		self.data.show_downloaded_badge = true
+	end
 	-- Subfolders of the download folder, see utils/download_router.lua; empty for none
 	if self.data.download_folder_template == nil then
 		self.data.download_folder_template = ""

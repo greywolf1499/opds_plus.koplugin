@@ -15,6 +15,11 @@ function OPDSCoverMenu:init()
     Menu.init(self)
 end
 
+--- Where a book of the menu is on the device; menus that mark books override it
+function OPDSCoverMenu:isDownloaded(_item)
+    return nil
+end
+
 function OPDSCoverMenu:_debugLog(...)
     Debug.log("CoverMenu:", ...)
 end
@@ -122,6 +127,15 @@ function OPDSCoverMenu:updateItems(select_number)
         -- Remember we're in standard mode
         self._last_mode_had_covers = false
         self._last_display_mode = nil
+
+        -- Books that are on the device get a ✓ where the menu shows counts
+        for _, item in ipairs(self.item_table or {}) do
+            if not item.mandatory_func and type(item.acquisitions) == "table" and #item.acquisitions > 0 then
+                item.mandatory_func = function()
+                    return self:isDownloaded(item) and "✓" or nil
+                end
+            end
+        end
 
         -- Call standard Menu's updateItems directly
         local result = Menu.updateItems(self, select_number)

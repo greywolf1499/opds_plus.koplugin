@@ -92,6 +92,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 							browser.file_downloaded_callback, {
 								description = CatalogUtils.getDescription(item),
 								metadata = CatalogUtils.getBookMetadata(item),
+								library_id = DownloadManager.bookId(browser, item),
 							})
 					end,
 					hold_callback = function()
@@ -106,6 +107,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 							catalog  = browser.root_catalog_title,
 							username = browser.root_catalog_username,
 							password = browser.root_catalog_password,
+							library_id = DownloadManager.bookId(browser, item),
 						})
 					end,
 				})
@@ -293,6 +295,7 @@ function DownloadDialogBuilder.buildDownloadListItemDialog(download_list_browser
 								-- The catalog it was queued from, which need not be the one open now
 								basic_auth_origin = dl_item.basic_auth_origin or false,
 								base_dir = dl_item.base_dir,
+								library_id = dl_item.library_id,
 							})
 					end)
 				end,

@@ -530,6 +530,30 @@ describe("KOReader contract", function()
 		end)
 	end)
 
+	describe("the marks of books that are on the device", function()
+		local function source(relative)
+			return (read(KOREADER .. "/frontend/" .. relative):gsub("%-%-%[(=*)%[.-%]%1%]", ""):gsub("%-%-[^\n]*", ""))
+		end
+
+		it("lays the mark over the top right corner of the cover", function()
+			local overlap = source("ui/widget/overlapgroup.lua")
+			assert.truthy(overlap:find("wget%.overlap_align"))
+			assert.truthy(overlap:find("overlap_align == \"right\""))
+			assert.truthy(overlap:find("self%.dimen"))
+		end)
+
+		it("asks a menu entry for its mark each time it draws it", function()
+			local menu = source("ui/widget/menu.lua")
+			assert.truthy(menu:find("mandatory_func = item%.mandatory_func"))
+			assert.truthy(menu:find("self%.mandatory_func and self%.mandatory_func%(%) or self%.mandatory"))
+		end)
+
+		it("can tell whether the catalog is still on screen before redrawing it", function()
+			local uimanager = source("ui/uimanager.lua")
+			assert.truthy(uimanager:find("function UIManager:isWidgetShown%(widget%)"))
+		end)
+	end)
+
 	describe("the input dialog of the download subfolders", function()
 		local source = read(KOREADER .. "/frontend/ui/widget/inputdialog.lua")
 

@@ -23,6 +23,7 @@
 - **Dual View Modes**: Switch between List View and Grid View layouts
 - **Multiple Display Options**: Customize how books are presented
 - **Book Info Dialog**: Open an at-a-glance details dialog with improved cover handling, showing the publisher, publication date and language when the catalog gives them
+- **Downloaded Books Marked**: Books already on the device get a ✓ on their cover (or at the end of their row), and their details offer **Open** to read them straight away
 - **Series and Authors**: Every author of a book is listed. When the catalog provides it, the series and the book's number in it, such as ❖ Dune Chronicles #2, show in List View and in the Book Info Dialog (read from Calibre and Calibre-Web style descriptions, `dc:series` elements and Grimmory feeds)
 - **Sync Gesture Actions**: Trigger sync-related actions directly from configured gestures
 - **Keyboard and D-pad Navigation**: Browse catalogs on devices with hardware keys, without the touchscreen
@@ -175,7 +176,7 @@ A plugin folder that is a link, or has a `.git` folder in it (Method 2), is a de
 1. Select a catalog from the list
 2. Navigate through categories and books
 3. Tap a book to view details and download options
-4. Downloaded books are saved to your configured download directory
+4. Downloaded books are saved to your configured download directory, and marked with ✓ in catalogs from then on
 
 OPDS Plus omits a duplicate leading Calibre-style `SERIES:` line from descriptions when its
 name and number match the book's series field. Other metadata and prose stay intact; descriptions already
@@ -252,6 +253,10 @@ Evicted covers are decoded again from the disk cache, or fetched again if disk c
 This is not a limit on KOReader's total RAM use.
 
 #### Downloads
+- **Mark downloaded books** (new in 1.7.0): enabled by default. A book that is on the device has a ✓ in the top right corner of its cover in List and Grid View, or at the end of its row in a catalog without covers, and its details start with **Open**, which closes the catalog and opens it. **Download** stays available and asks before replacing the file.
+  - OPDS Plus remembers where it saved each book, from the book's details, the **Downloads** list or a sync, in `settings/opdsplus_library.lua` (at most 5000 books; download links are not written there). It also looks where a download would save the book now, so books downloaded before 1.7.0 are found too, unless the catalog uses server filenames.
+  - A book deleted or moved on the device loses its mark the next time the catalog page is loaded. A book on a memory card that is not mounted is not forgotten.
+  - Disabled: no marks; **Open** is still offered for a book that is on the device.
 - **Save catalog metadata with downloads** (new in 1.3.0; series and language since 1.7.0):
   - Enabled (default): the description, the series and the book's number in it, and the language a catalog gives for a book are saved with the downloaded file, so they show in KOReader's **Book information** and its series and language views. Only what the book leaves blank is filled: a description, series or language the book already has is never replaced. When the book names the same series without a number, only the catalog's number is added. A book you have already edited in **Book information** is left alone.
   - The series number is saved only when it is a plain number, such as `3` or `2.5`, which is how KOReader keeps it.
@@ -386,6 +391,7 @@ opds_plus.koplugin/
 │   ├── http_client.lua
 │   ├── image_loader.lua
 │   ├── kavita.lua
+│   ├── local_library_index.lua
 │   ├── ota_updater.lua
 │   ├── stream_loader.lua
 │   ├── stream_provider.lua

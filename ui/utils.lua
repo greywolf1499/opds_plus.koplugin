@@ -2,6 +2,7 @@ local Blitbuffer = require("ffi/blitbuffer")
 local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
+local OverlapGroup = require("ui/widget/overlapgroup")
 local RenderText = require("ui/rendertext")
 local Screen = require("device").screen
 local Size = require("ui/size")
@@ -91,6 +92,35 @@ function UIUtils.createPlaceholderCover(width, height, status)
 				text_widget,
 			},
 		},
+	}
+end
+
+-- A cover with a mark in its top right corner for a book that is on the device: a white ✓ on black, framed in
+-- white, which stands out on light and dark covers alike, also in grey on e-ink.
+function UIUtils.markDownloaded(cover_widget, width, height)
+	local scale = Screen:scaleBySize(100) / 100
+	local font_size = math.floor(math.min(width, height) * 0.18 / scale)
+	font_size = math.max(9, math.min(18, font_size))
+	local badge = FrameContainer:new {
+		overlap_align = "right",
+		background = Blitbuffer.COLOR_BLACK,
+		color = Blitbuffer.COLOR_WHITE,
+		bordersize = Size.border.thin,
+		margin = 0,
+		padding = 0,
+		padding_left = Size.padding.small,
+		padding_right = Size.padding.small,
+		TextWidget:new {
+			text = "✓",
+			face = Font:getFace("infofont", font_size),
+			fgcolor = Blitbuffer.COLOR_WHITE,
+			bold = true,
+		},
+	}
+	return OverlapGroup:new {
+		dimen = Geom:new { w = width, h = height },
+		cover_widget,
+		badge,
 	}
 end
 

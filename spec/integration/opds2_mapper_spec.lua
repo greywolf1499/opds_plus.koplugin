@@ -131,6 +131,11 @@ describe("OPDS 2.0 mapping", function()
 			assert.equals("Jules Verne, Second Author", items[3].author)
 		end)
 
+		it("keeps the identifier of a publication as the id of the book", function()
+			local items = generate("test_opds_publications.json", URL)
+			assert.equals("http://fr.feedbooks.com/book/1474/voyage-au-centre-de-la-terre", items[1].id)
+		end)
+
 		it("reads publisher, publication date and language", function()
 			local items = generate("test_opds_home.json", "https://test.opds.io/2.0/home.json", { sync = true })
 			local moby = items[7]

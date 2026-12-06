@@ -323,6 +323,9 @@ local function publicationItem(publication, build_href, context, language, debug
 
 	item.title = title
 	item.author = author
+	if hasText(metadata.identifier) then
+		item.id = metadata.identifier
+	end
 	local description = localized(metadata.description, language)
 	if hasText(description) then
 		item.content = description
