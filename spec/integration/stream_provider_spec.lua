@@ -107,6 +107,20 @@ describe("Streaming progress provider contracts", function()
         assert.equals(0, state.writes)
     end)
 
+    it("reads a Komga DiViNa manifest's book under the OPDS 2 catalog only", function()
+        local MANIFEST = BASE .. "/opds/v2/books/book/manifest"
+        create("komga")
+        local created = Provider.new(MANIFEST, 10, BASE .. "/opds/v2/catalog", "reader", "secret")
+        assert.is_true(created.success)
+        assert.equals("komga", created.value.kind)
+        assert.equals("book", created.value.book)
+        assert.equals(3, created.value:pull().value.page)
+        assert.is_false(Provider.new(MANIFEST, 10, BASE .. "/opds/v1.2/").success)
+        assert.is_false(Provider.new(MANIFEST:gsub("/book/", "/%%2e%%2e/"), 10, BASE .. "/opds/v2/catalog").success)
+        -- The DiViNa manifest Komga adds for a PDF or an EPUB is not synchronized (an EPUB's progress isn't a page)
+        assert.is_false(Provider.new(MANIFEST .. "/divina", 10, BASE .. "/opds/v2/catalog").success)
+    end)
+
     it("writes exact parent IDs and honors rewinds using Kavita's cursor", function()
         local provider = create("kavita")
         require("services.http_client").setCatalogs({

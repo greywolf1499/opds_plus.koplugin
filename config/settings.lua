@@ -114,6 +114,14 @@ function Settings:initializeDefaults()
 		self.data.feed_cache_max_mb = Constants.FEED_CACHE.DEFAULT_MAX_MB
 	end
 
+	-- Page streaming: pages loaded ahead, on servers known not to count them as read unless allowed
+	if self.data.stream_prefetch_pages == nil then
+		self.data.stream_prefetch_pages = Constants.STREAM_PREFETCH.DEFAULT_PAGES
+	end
+	if self.data.stream_prefetch_any == nil then
+		self.data.stream_prefetch_any = false
+	end
+
 	-- Update settings
 	if self.data.ota_auto_check == nil then
 		self.data.ota_auto_check = true

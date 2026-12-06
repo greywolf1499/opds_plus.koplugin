@@ -46,9 +46,15 @@ function Provider.new(stream_url, count, catalog_url, username, password)
             or not integer(tonumber(provider.chapter), 1, 2147483647) then return unsupported() end
         provider.kind = "kavita"
     else
+        -- Komga: an OPDS 1.2 page stream, or the DiViNa manifest of its OPDS 2 catalog
+        local version = "v1%.2"
         local prefix, book = (stream.path or ""):match("^(.-)/opds/v1%.2/books/([^/]+)/pages/{pageNumber}$")
-        local root_prefix = (catalog.path or ""):match("^(.-)/opds/v1%.2/")
-            or (catalog.path or ""):match("^(.-)/opds/v1%.2$")
+        if not prefix then
+            version = "v2"
+            prefix, book = (stream.path or ""):match("^(.-)/opds/v2/books/([^/]+)/manifest$")
+        end
+        local root_prefix = (catalog.path or ""):match("^(.-)/opds/" .. version .. "/")
+            or (catalog.path or ""):match("^(.-)/opds/" .. version .. "$")
         if not prefix or root_prefix ~= prefix or not url.unescape(book):match("^[%w_%-]+$") then
             return unsupported()
         end

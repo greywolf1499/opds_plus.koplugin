@@ -273,7 +273,7 @@ the existing TLS/OTA contracts; this fixture does not simulate a real remote cer
 ### Streaming resume
 
 ```bash
-EMULATE_READER_W=600 EMULATE_READER_H=800 tools/e2e/catalog/run.sh streamsync,streamloading,streamresume,customheaders
+EMULATE_READER_W=600 EMULATE_READER_H=800 tools/e2e/catalog/run.sh streamsync,streamloading,streamahead,streamresume,customheaders
 ```
 
 `streamresume` uses actual KOReader image decoding, painting, book/download dialogs and settings storage
@@ -303,6 +303,16 @@ local reading, persisted pending state, reopening and nonmodal-write suspension/
 intercepts only a dedicated fixture namespace; its progress state is shared through a file in the
 validated harness temporary directory. **All progress writes are fake**, never sent to real accounts.
 It also captures `stream_sync_opt_in.png` and `stream_sync_conflict.png`.
+
+`streamahead` checks **Pages loaded ahead** with real forked workers against the loopback server, which counts
+every page request (`/__cond`). A Komga OPDS 1.2 stream shows its first page and then loads exactly the next two,
+one at a time; turning to a page loaded ahead paints it without starting a worker or a request, and only the
+painted page becomes the saved position. Jumping ahead loads from the new page only, skipping those between. A
+page delayed by the server and turned to while still loading is adopted: it shows once, from one request. A
+DiViNa book from the OPDS 2.0 feed fetches its manifest once, opens a viewer with the manifest's six images
+(skipping its text entry, with relative and absolute page links) and loads ahead the same way. With **Off**, and
+for another PSE server until **Load pages ahead on other servers** is on, only the page shown is requested.
+Every worker must be reaped without temporary image files, and the settings are restored.
 
 Provider specs verify Kavita's current and v0.8.8 cursor/parent-ID contracts and Komga's OPDS 1.2 image
 route with page-based REST progress. They cover final-page completion, rewinds, preflight conflicts,

@@ -33,6 +33,10 @@ Endpoints (GET and HEAD):
                           (?genre=fantasy narrows it to one page of 10)
   /opds2/search?query=Q   OPDS 2.0 search results the way Komga sends them: one group of publications, no link
   /dl/N.cbz               a small valid CBZ
+  /komga/opds/v1.2/books/ID/pages/N   a Komga page stream (zero-based N), counted in GET /__cond as "page <path>"
+  /komga/opds/v2/books/ID/manifest    a six-page DiViNa manifest ("manifest <path>" in /__cond) whose reading order
+                          points at /komga/opds/v2/books/ID/pages/N (one-based, counted too) and at a text entry;
+                          page 2 is an AVIF page (not served) with a PNG alternate
   /opds/showcase          public-domain books for the README screenshots (see showcase.py); with --covers DIR
                           their covers are DIR/N.png (make_covers.py draws them), served as /showcase/cover/N.png
   /opds2/showcase, /opds2/showcase/books?genre=G
@@ -593,6 +597,27 @@ def make_cbz(n):
     return buf.getvalue()
 
 
+# DiViNa manifest of a six-page comic, the way Komga's OPDS 2 catalog links it; the reading order mixes
+# relative and absolute addresses, and its text entry is not a page.
+def divina_manifest(book):
+    order = []
+    for n in range(1, 7):
+        href = f"pages/{n}" if n % 2 else f"/komga/opds/v2/books/{book}/pages/{n}"
+        page = {"href": href, "type": "image/png", "width": 120, "height": 180}
+        if n == 2:
+            # as Komga gives a page KOReader can't decode: its own format, and a conversion it can
+            page = {"href": f"/komga/opds/v2/books/{book}/pages/2.avif", "type": "image/avif", "width": 120,
+                    "height": 180, "alternate": [{"href": "pages/2", "type": "image/png"}]}
+        order.append(page)
+        if n == 3:
+            order.append({"href": "credits.html", "type": "text/html"})
+    return {
+        "metadata": {"title": f"Comic {book}", "numberOfPages": 6, "conformsTo": "https://readium.org/webpub-manifest/profiles/divina"},
+        "links": [{"rel": "self", "href": f"/komga/opds/v2/books/{book}/manifest", "type": "application/divina+json"}],
+        "readingOrder": order,
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
@@ -687,6 +712,25 @@ class Handler(BaseHTTPRequestHandler):
         # a book whose address has no usable extension, and no Content-Disposition to name it
         if url_path.startswith("/dlnoext/") or url_path == "/dlphp/get.php":
             return 200, "application/epub+zip", b"PK\x03\x04mock-epub-noext" * 64
+        # page streams read ahead: a Komga OPDS 1.2 page stream (zero-based pages) and a DiViNa manifest whose
+        # reading order lists one-based pages, relative and absolute, and a non-image entry; every page and
+        # manifest request is counted in GET /__cond as "page <path>" or "manifest <path>"
+        parts = url_path.split("/")
+        if len(parts) == 8 and parts[1:4] == ["komga", "opds", "v1.2"] and parts[4] == "books" \
+                and parts[6] == "pages" and parts[7].isdigit():
+            with COND_LOCK:
+                COND["page " + url_path] = COND.get("page " + url_path, 0) + 1
+            return 200, "image/png", png(int(parts[7]) + 1)
+        if len(parts) == 8 and parts[1:4] == ["komga", "opds", "v2"] and parts[4] == "books" \
+                and parts[6] == "pages" and parts[7].isdigit():
+            with COND_LOCK:
+                COND["page " + url_path] = COND.get("page " + url_path, 0) + 1
+            return 200, "image/png", png(int(parts[7]))
+        if len(parts) == 7 and parts[1:4] == ["komga", "opds", "v2"] and parts[4] == "books" \
+                and parts[6] == "manifest":
+            with COND_LOCK:
+                COND["manifest " + url_path] = COND.get("manifest " + url_path, 0) + 1
+            return 200, "application/divina+json", json.dumps(divina_manifest(parts[5])).encode()
         # feeds with validators: /opds/cond sends an ETag and a Last-Modified, /opds/lmonly a Last-Modified only;
         # /__cond/down makes both answer 503 until /__cond/up, /__cond/grow adds a book (bump the version too),
         # /__cond/slow delays their answers by two seconds

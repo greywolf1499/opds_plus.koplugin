@@ -34,6 +34,8 @@
 - **Custom HTTP Headers**: Send extra headers to a catalog's server, for catalogs behind Cloudflare Access (Zero Trust) or a similar gateway
 - **Cover Quality + Cache**: Improved cover rendering pipeline with disk-backed caching
 - **Page-stream Resume and Sync**: Remember displayed pages locally; optionally synchronize supported Kavita and Komga streams with per-catalog consent and conflict choices. See the [streaming guide](docs/wiki/Kavita.md#two-way-streaming-progress)
+- **Pages Loaded Ahead**: While you stream a comic page by page from Kavita or Komga, the next pages are fetched in the background, so the next page shows at once. Pages loaded ahead don't count as read
+- **DiViNa Comics**: Comics in Komga's OPDS 2.0 catalog stream page by page too, read from their DiViNa manifest
 - **Authentication Discovery**: Explain catalog login methods without automatically opening advertised login endpoints; OAuth login remains unsupported
 
 ### 🖼️ List View
@@ -298,6 +300,13 @@ This is not a limit on KOReader's total RAM use.
   - A catalog can have its own subfolders: long-press it, tap **Edit**, then **Download subfolders**. **Same as all catalogs** goes back to the setting above. Sync uses the subfolders of the catalog it downloads from, inside the sync folder.
   - Folders are only made inside a download or sync folder that exists, so a memory card that is not mounted never gets a folder of the same name on the device. If one can't be made, the download stops with **Could not create folder**, rather than saving the book somewhere else.
 
+#### Page streaming (new in 1.7.0)
+- **Pages loaded ahead: 2** (default): while you stream a book page by page, the next pages are fetched in the background, one at a time, once a page is shown, so turning the page shows the next one at once. Choose **Off**, 1, 2 or 3 pages.
+  - A page you turn to while it is still loading is waited for, not fetched twice. Jumping to another page, closing the book or suspending the device stops loading ahead.
+  - Pages loaded ahead don't count as read: only the page shown moves your reading position, on the device and, with **Sync streaming progress**, on the server.
+  - They are kept in memory only, at most 12 MB, the nearest pages ahead first; a page over 4 MB is not kept and is fetched when you turn to it.
+- **Load pages ahead on other servers**: off by default. Pages are loaded ahead from Kavita, Komga and for DiViNa comics, whose servers don't mark a page as read when it is fetched. Other servers may do so, which would move your reading progress there past the page you are on; turn this on only if yours doesn't.
+
 #### Updates (new in 1.4.0)
 - **Check for updates**: asks GitHub for the latest release, and offers **Install**, **Skip this version** (the weekly check then stays quiet about it) or **Later**.
 - **Automatic update check (weekly)**: enabled by default. When you open OPDS Plus and the last completed check is at least a week old, it checks for a new release if the device is already online and tells you once with a short notice. It never installs anything by itself.
@@ -437,6 +446,7 @@ opds_plus.koplugin/
 │   ├── local_library_index.lua
 │   ├── ota_updater.lua
 │   ├── stream_loader.lua
+│   ├── stream_prefetch.lua
 │   ├── stream_provider.lua
 │   └── tls_hostname.lua
 ├── ui/
@@ -464,6 +474,7 @@ opds_plus.koplugin/
     ├── button_dialog_builder.lua
     ├── catalog_utils.lua
     ├── debug.lua
+    ├── divina.lua
     ├── download_router.lua
     ├── file_utils.lua
     ├── json_decode.lua

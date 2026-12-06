@@ -1,8 +1,9 @@
 # Views and Features
 
 Settings are under **OPDS Plus Catalog → Settings** and are kept between sessions. They are grouped into
-**Catalogs**, **Appearance**, **Covers** and **Downloads**, then **Updates**, **Developer** and **About**. An entry
-with a value shows it (for example **Cache size: 64 MB**), and the menu stays open while you change it.
+**Catalogs**, **Appearance**, **Covers**, **Downloads** and **Page streaming**, then **Updates**, **Developer** and
+**About**. An entry with a value shows it (for example **Cache size: 64 MB**), and the menu stays open while you
+change it.
 
 ## List View and Grid View
 
@@ -262,6 +263,18 @@ sync all catalogs**.
 This is separate from the default-off **Sync streaming progress** setting, which synchronizes page positions
 for supported Kavita/Komga streams. See the [streaming guide](Kavita#two-way-streaming-progress) for consent,
 conflicts and limitations. Downloaded-book reading positions are not synchronized.
+
+## Page streaming
+
+Kavita and Komga can send comics page by page instead of as a file (see [Kavita](Kavita#page-streaming)). From
+1.7.0, **Settings → Page streaming** has:
+
+- **Pages loaded ahead** (2 by default; **Off**, 1, 2 or 3): once a page is shown, the next ones are fetched in the
+  background, so turning the page shows the next one at once. They don't count as read: only the page shown
+  moves your reading position. They are kept in memory only, at most 12 MB.
+- **Load pages ahead on other servers** (off by default): pages are loaded ahead from Kavita, Komga and for DiViNa
+  comics, whose servers don't mark a page as read when it is fetched. Turn this on only if your other server
+  doesn't either. See [Pages loaded ahead](Kavita#pages-loaded-ahead).
 
 ## Keyboard and D-pad
 

@@ -203,6 +203,27 @@ describe("OPDS 2.0 mapping", function()
 			assert.equals("https://demo.komga.org/opds/v2/search?query=%s", search_url)
 		end)
 
+		it("streams a comic's DiViNa manifest by its page count, and not without one", function()
+			local function comic(metadata)
+				return from_json([[{"publications":[{"metadata":]] .. metadata .. [[,"links":[
+					{"rel":"self","href":"https://demo.komga.org/opds/v2/books/67/manifest","type":"application/divina+json"},
+					{"rel":"http://opds-spec.org/acquisition","href":"https://demo.komga.org/opds/v2/books/67/file",
+					 "type":"application/vnd.comicbook+zip"}]}]}]])[1].acquisitions
+			end
+			local acquisitions = comic('{"title":"Space Adventures 04","numberOfPages":36}')
+			assert.equals(2, #acquisitions)
+			assert.equals("application/vnd.comicbook+zip", acquisitions[1].type)
+			assert.same({
+				type = "application/divina+json", href = "https://demo.komga.org/opds/v2/books/67/manifest",
+				count = 36, manifest = true,
+			}, acquisitions[2])
+			for _, metadata in ipairs({ '{"title":"T"}', '{"title":"T","numberOfPages":0}', '{"title":"T","numberOfPages":"36"}' }) do
+				acquisitions = comic(metadata)
+				assert.equals(1, #acquisitions)
+				assert.is_nil(acquisitions[1].count)
+			end
+		end)
+
 		it("lists search results, which come in a group without a link", function()
 			local items = generate("komga_search.json", "https://demo.komga.org/opds/v2/search?query=the")
 			assert.same({ "Moby Dick; Or, The Whale - Herman Melville", "Moby Dick; Or, The Whale - Herman Melville" },
