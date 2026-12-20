@@ -43,6 +43,7 @@ SHIPPED = (
     "services",
     "ui",
     "utils",
+    "l10n",
 )
 # Top-level directories that hold Lua code but are not part of the plugin.
 NON_RUNTIME = ("spec", "scripts", "tools", "docs")
