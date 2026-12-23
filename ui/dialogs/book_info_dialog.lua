@@ -56,7 +56,7 @@ local function formatAvailableFormats(acquisitions, DownloadManager)
 		else
 			local filetype = DownloadManager.getFiletype(acquisition)
 			if filetype then
-				table.insert(formats, string.upper(filetype))
+				table.insert(formats, acquisition.title and url.unescape(acquisition.title) or string.upper(filetype))
 			end
 		end
 	end
