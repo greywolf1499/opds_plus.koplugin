@@ -951,7 +951,7 @@ msgstr "Formats"
 
 #: ui/dialogs/book_info_dialog.lua
 msgid "Full Cover"
-msgstr "Couverture complète"
+msgstr "Couverture"
 
 #: ui/dialogs/update_dialog.lua
 msgid "GitHub answered with an error (%1). Try again later."
@@ -1197,7 +1197,7 @@ msgstr "Ligne %1 : valeur d’en-tête manquante ou invalide"
 
 #: ui/dialogs/menu_builder.lua
 msgid "Line %1: write the header as Name: value"
-msgstr "Ligne %1 : écrivez l’en-tête au format Nom : valeur"
+msgstr "Ligne %1 : écrivez l’en-tête au format Nom: valeur"
 
 #: config/settings_menu.lua
 msgid "List"
@@ -1265,7 +1265,7 @@ msgstr "Nom dans la liste des catalogues"
 
 #: ui/dialogs/menu_builder.lua
 msgid "Name: value"
-msgstr "Nom : valeur"
+msgstr "Ex. : Accept-Language: fr"
 
 #: ui/dialogs/folder_template_dialog.lua
 msgid "Names"
@@ -1445,7 +1445,7 @@ msgstr "Taille des copies hors ligne"
 
 #: ui/dialogs/menu_builder.lua
 msgid "One header per line, as Name: value. They are only sent to this catalog's server."
-msgstr "Un en-tête par ligne, au format Nom : valeur. Ils ne sont envoyés qu’au serveur de ce catalogue."
+msgstr "Un en-tête par ligne (ex. : Accept-Language: fr). Ils ne sont envoyés qu’au serveur de ce catalogue."
 
 #: core/catalog_manager.lua
 msgid "Only HTTP and HTTPS protocols are supported"
