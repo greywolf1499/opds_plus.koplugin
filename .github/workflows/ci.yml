@@ -33,6 +33,13 @@ jobs:
         with:
           args: . --config .luacheckrc
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check the documentation links
+        run: python3 scripts/check_docs.py
+
   test:
     name: Test
     runs-on: ubuntu-latest

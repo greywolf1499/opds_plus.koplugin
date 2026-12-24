@@ -87,9 +87,9 @@ Unsure where to begin? Look for issues labeled:
 1. Ensure your code follows the [Lua style guidelines](#lua-code-style)
 2. Run `luacheck .` (it must report 0 warnings and 0 errors) and `scripts/test.sh`
 3. Add or update tests for the behavior you changed. For a bug fix, write the test that fails first
-4. Update the README.md with details of changes if applicable
+4. Update the documentation if you changed what users see: the wiki pages in `docs/wiki/` hold the user guide, the settings reference and the known limitations (see [Wiki](#wiki)). The README is a short overview, so touch it only when a headline feature changes
 5. Add a line under `## [Unreleased]` in CHANGELOG.md following the existing format. Leave the version in `opds_plus_version.lua` alone (`_meta.lua` reads it from there): maintainers raise it when they cut a release
-6. Fill in the pull request template. CI runs luacheck, the tests and a build of the release archive, and all of them must pass
+6. Fill in the pull request template. CI runs luacheck, the documentation link check, the tests and a build of the release archive, and all of them must pass
 7. Your PR will be reviewed by maintainers
 8. Address any requested changes
 9. Once approved, your PR will be merged
@@ -187,6 +187,16 @@ pages in `docs/wiki/` with a pull request, as with code; edits made in the wiki'
 the next sync. Link between pages by their file name without `.md` (`[Updating](Updating)`), and to images by
 their `raw.githubusercontent.com` address on `main`.
 
+The README is only a landing page (what OPDS Plus is, a quick install, and links to the wiki, with the first two
+screenshots); the guide, the settings reference (`Settings.md`), the screenshots (`Gallery.md`) and the known
+limitations (`Known-Limitations.md`) live in the wiki. The README ships inside the release archive, where relative
+links lead nowhere: link to the wiki by its `https://github.com/greywolf1499/opds_plus.koplugin/wiki/<Page>` address
+and to files of the repository by their `.../blob/main/<path>` address. Only images in `.github/` may stay relative.
+
+`python3 scripts/check_docs.py` checks every link of the README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md and
+the wiki pages: the files and the `#anchors` they point to must exist. CI runs it, so run it after you rename a
+heading or a page.
+
 ## Development Setup
 
 ### Prerequisites
@@ -253,7 +263,7 @@ opds_plus.koplugin/
 ├── ui/                       # The browser (browser.lua), dialogs/ and the list, grid and cover menus/
 ├── utils/                    # Pure helpers: URLs, files, catalogs, headers, JSON, URI templates, versions
 ├── spec/                     # Automated tests (not part of the release archive)
-├── scripts/                  # Test tooling and the release build (not part of the release archive)
+├── scripts/                  # Test tooling, the release build and the docs link check (not part of the release archive)
 ├── tools/e2e/                # End-to-end kits in a headless KOReader (not part of the release archive)
 ├── docs/wiki/                # Source of the GitHub wiki (not part of the release archive)
 └── .github/workflows/        # CI, release and wiki sync workflows
@@ -278,7 +288,7 @@ opds_plus.koplugin/
 
 ### Release Archive
 
-`scripts/build_release.py` builds `dist/opds_plus.koplugin.zip` (and a `.sha256` file) from an allow-list: the plugin files at the top level and the `config/`, `core/`, `models/`, `services/`, `ui/` and `utils/` directories. Tests, scripts and docs are left out. The script refuses to build when it finds Lua code outside its lists, so a new file can't be forgotten by accident:
+`scripts/build_release.py` builds `dist/opds_plus.koplugin.zip` (and a `.sha256` file) from an allow-list: the plugin files at the top level, `README.md`, `CHANGELOG.md` and `LICENSE`, and the `config/`, `core/`, `models/`, `services/`, `ui/` and `utils/` directories. Tests, scripts and docs are left out. The script refuses to build when it finds Lua code outside its lists, so a new file can't be forgotten by accident:
 
 - New plugin code in a new top-level file or directory: add it to `SHIPPED` in `scripts/build_release.py`
 - A new top-level directory that is not plugin code, such as a tools directory: add it to `NON_RUNTIME` in `scripts/build_release.py` and in `spec/helper.lua`
@@ -286,7 +296,7 @@ opds_plus.koplugin/
 ```bash
 python3 scripts/build_release.py               # writes dist/opds_plus.koplugin.zip
 python3 scripts/build_release.py --tag v1.6.0  # also checks the version and writes dist/RELEASE_NOTES.md
-python3 -m unittest discover -s scripts        # the build script's own tests
+python3 -m unittest discover -s scripts        # the tests of the build script and of the docs link check
 ```
 
 **Cutting a release** (maintainers): raise `VERSION` in `opds_plus_version.lua` and the **Version** line near the top of README.md, turn `## [Unreleased]` in CHANGELOG.md into `## [X.Y.Z] - date` (with a new empty `[Unreleased]` above it and a link definition at the bottom), merge, then push an annotated `vX.Y.Z` tag. `release.yml` refuses a tag that does not match `VERSION` and the newest CHANGELOG entry, and publishes that entry as the release notes, which is also what **Check for updates** shows in KOReader. Write it for users.
@@ -330,7 +340,7 @@ spec/
 
 **Contract tests.** The stand-ins are small, so they could drift from what KOReader really does. `scripts/test.sh --contract` checks them against a real KOReader in `KOREADER_DIR` (default `/usr/lib/koreader`). CI does not run these, because KOReader is not installed there, and they skip themselves when it is not found.
 
-**End-to-end kits.** `tools/e2e/` drives the plugin inside a real, headless KOReader: catalog browsing against a mock OPDS server (`tools/e2e/catalog/run.sh`), the self-updater against a mock of GitHub (`tools/e2e/ota/run.sh`) and a smoke run against real catalogs (`tools/e2e/opds/live.sh`). CI does not run them either; see [tools/e2e/README.md](tools/e2e/README.md) for what each one checks and when to run it. `tools/e2e/catalog/screenshots.sh` regenerates the README screenshots.
+**End-to-end kits.** `tools/e2e/` drives the plugin inside a real, headless KOReader: catalog browsing against a mock OPDS server (`tools/e2e/catalog/run.sh`), the self-updater against a mock of GitHub (`tools/e2e/ota/run.sh`) and a smoke run against real catalogs (`tools/e2e/opds/live.sh`). CI does not run them either; see [tools/e2e/README.md](tools/e2e/README.md) for what each one checks and when to run it. `tools/e2e/catalog/screenshots.sh` regenerates the screenshots: the [wiki's Gallery](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Gallery) (`docs/wiki/Gallery.md`) shows them all and the README the first two.
 
 ### Editor Diagnostics (LuaLS)
 
@@ -370,7 +380,7 @@ This is a local gate: CI does not currently install KOReader or LuaLS.
 
 | Job | What it does |
 |-----|--------------|
-| `lint` | `luacheck . --config .luacheckrc` |
+| `lint` | `luacheck . --config .luacheckrc`, then `python3 scripts/check_docs.py` (the links and anchors of the documentation) |
 | `test` | `scripts/setup_test_env.sh`, then `scripts/test.sh` |
 | `package` | Tests `scripts/build_release.py`, builds the release archive with it, extracts it and runs the specs against the extracted copy, so a file missing from the archive fails the build |
 

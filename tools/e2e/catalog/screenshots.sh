@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates the README screenshots: draws the showcase covers, runs the "shots" scenario on a 600x800 screen
-# and frames the pictures.
+# Regenerates the screenshots of the wiki's Gallery page and the README: draws the showcase covers, runs the
+# "shots" scenario on a 600x800 screen and frames the pictures.
 #
 #   tools/e2e/catalog/screenshots.sh              writes .github/screenshots/*.png
 #   tools/e2e/catalog/screenshots.sh <out dir>    writes them somewhere else

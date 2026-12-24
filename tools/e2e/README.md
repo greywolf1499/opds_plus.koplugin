@@ -13,7 +13,7 @@ Lua temporary names do not honor `TMPDIR`.
 | Kit | Network | What it checks |
 |-----|---------|----------------|
 | `catalog/run.sh` | loopback only | Catalog browsing against a mock OPDS server: paging, covers, grid and list views, series, downloads, sync, custom headers, OPDS 2.0 (groups, shelves, facets, search) and more |
-| `catalog/screenshots.sh` | loopback only | Regenerates the README screenshots in `.github/screenshots/` |
+| `catalog/screenshots.sh` | loopback only | Regenerates the screenshots in `.github/screenshots/` that the wiki's Gallery page shows (the README shows two) |
 | `ota/run.sh` | loopback only | The self-updater against a mock of GitHub's API: update, rollback, restart, bad digest, read-only and development installs; `--portable` lays KOReader out as on a Kindle or a Kobo |
 | `ota/real_dryrun.sh` | GitHub | Before tagging: the updater fetches the latest real release, checks its digest and swaps it into a throwaway copy |
 | `opds/live.sh` | the internet | Smoke run against real public catalogs, optionally the Komga demo and your own Calibre-Web-Automated |
@@ -345,7 +345,8 @@ tools/e2e/catalog/screenshots.sh     # rewrites .github/screenshots/*.png
 ```
 
 The pictures show a mock catalog of public-domain classics (`showcase.py`), served as OPDS 1 and as OPDS 2.0,
-whose covers `make_covers.py` draws, so no real cover art or server ends up in the repository. The `shots`
+whose covers `make_covers.py` draws, so no real cover art or server ends up in the repository. They are shown on
+the wiki's Gallery page (`docs/wiki/Gallery.md`), and the first two also in the README. The `shots`
 scenario takes them on a 600×800 screen without the emulator's keyboard shortcuts, and `frame.py` puts them in
 a 730×958 e-reader frame. Both showcase catalogs have a search (an OpenSearch template and an OPDS 2.0
 `{?query}` link) for the **Search all catalogs** picture. The marked books are recorded in the library ledger

@@ -37,7 +37,7 @@ Endpoints (GET and HEAD):
   /komga/opds/v2/books/ID/manifest    a six-page DiViNa manifest ("manifest <path>" in /__cond) whose reading order
                           points at /komga/opds/v2/books/ID/pages/N (one-based, counted too) and at a text entry;
                           page 2 is an AVIF page (not served) with a PNG alternate
-  /opds/showcase          public-domain books for the README screenshots (see showcase.py); with --covers DIR
+  /opds/showcase          public-domain books for the documentation screenshots (see showcase.py); with --covers DIR
                           their covers are DIR/N.png (make_covers.py draws them), served as /showcase/cover/N.png;
                           its search link is /opds/showcase/search?q={searchTerms} (title, author or series)
   /opds2/showcase, /opds2/showcase/books?genre=G, /opds2/showcase/search?query=Q
