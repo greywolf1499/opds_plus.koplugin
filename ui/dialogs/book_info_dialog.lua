@@ -56,7 +56,7 @@ local function formatAvailableFormats(acquisitions, DownloadManager)
 		else
 			local filetype = DownloadManager.getFiletype(acquisition)
 			if filetype then
-				table.insert(formats, acquisition.title and url.unescape(acquisition.title) or string.upper(filetype))
+				table.insert(formats, CatalogUtils.formatName(acquisition, filetype))
 			end
 		end
 	end
@@ -109,7 +109,7 @@ local function showFormatSelectionDialog(browser, item, downloadable, add_to_que
 	local buttons = {}
 
 	for _, dl in ipairs(downloadable) do
-		local text = url.unescape(dl.acquisition.title or string.upper(dl.filetype))
+		local text = url.unescape(dl.acquisition.title or CatalogUtils.formatName(dl.acquisition, dl.filetype))
 		table.insert(buttons, {
 			{
 				text = text,
@@ -496,7 +496,7 @@ function BookInfoDialog.build(browser, item)
 		if #downloadable == 1 then
 			local dl = downloadable[1]
 			table.insert(action_row, {
-				text = Constants.ICONS.DOWNLOAD .. " " .. _("Download") .. " (" .. string.upper(dl.filetype) .. ")",
+				text = Constants.ICONS.DOWNLOAD .. " " .. _("Download") .. " (" .. CatalogUtils.formatName(dl.acquisition, dl.filetype) .. ")",
 				callback = function()
 					-- Capture filename BEFORE closing dialog
 					local filename = browser._custom_filename

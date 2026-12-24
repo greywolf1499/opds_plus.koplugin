@@ -123,7 +123,7 @@ function AtomMapper.map(catalog, item_url, browser_context, debug_callback)
 						table.insert(item.acquisitions, {
 							type  = link.type,
 							href  = link_href,
-							title = link.title or (link.type == "application/epub+zip" and link.href and (link.href:lower():match("/kepub/?$") or link.href:lower():match("%.kepub%.epub$")) and "KEPUB" or nil),
+							title = link.title,
 						})
 						-- PSE streaming
 					elseif link.rel == browser_context.stream_rel then

@@ -80,7 +80,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 			local filetype = DownloadManager.getFiletype(acquisition)
 			if filetype then
 				shown_filetype = shown_filetype or filetype
-				local text = url.unescape(acquisition.title or string.upper(filetype))
+				local text = url.unescape(acquisition.title or CatalogUtils.formatName(acquisition, filetype))
 				table.insert(download_buttons, {
 					text = text .. Constants.ICONS.DOWNLOAD,
 					callback = function()
