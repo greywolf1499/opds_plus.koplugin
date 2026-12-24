@@ -11,7 +11,7 @@
 
 # OPDS Plus - Enhanced OPDS Browser for KOReader
 
-**Version:** 1.7.1
+**Version:** 1.8.0
 
 **OPDS Plus** is a feature-rich enhancement of KOReader's built-in OPDS catalog browser. It shows book covers in a list or a grid, reads OPDS 1 and OPDS 2.0 catalogs, downloads books straight to your e-reader and updates itself. Six public catalogs are ready to browse: Project Gutenberg, Standard Ebooks, ManyBooks, Internet Archive, textos.info (Spanish) and Gallica (French).
 

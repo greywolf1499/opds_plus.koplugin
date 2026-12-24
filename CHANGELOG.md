@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-25
+
+OPDS Plus can now be translated and comes with a French translation, and it can import the catalogs of KOReader's own OPDS plugin. Update from within KOReader: **OPDS Plus Catalog → Settings → Updates → Check for updates**.
+
 ### Added
 
 - **Import from KOReader's OPDS plugin** (#156): the menu at the top left of the list of catalogs has **Import from KOReader's OPDS…** when KOReader's own OPDS catalog plugin has saved catalogs. It previews what OPDS Plus does not have yet and adds it with the usernames, passwords and sync choice, or makes the list the one of KOReader's plugin. The first time you browse catalogs, a question offers it once. KOReader's OPDS plugin is never changed. Thanks to @rorar for the request.
@@ -303,7 +307,8 @@ OAuth login and downloaded-book progress synchronization are not included.
 - Derivative of KOReader's built-in OPDS plugin with major UI/UX enhancements.
 - Licensed under AGPLv3 consistent with KOReader.
 
-[Unreleased]: https://github.com/greywolf1499/opds_plus.koplugin/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/greywolf1499/opds_plus.koplugin/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.8.0
 [1.7.1]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.7.1
 [1.7.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.7.0
 [1.6.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.6.0
