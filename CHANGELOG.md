@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ### Added
 
+- **Import from KOReader's OPDS plugin** (#156): the menu at the top left of the list of catalogs has **Import from KOReader's OPDS…** when KOReader's own OPDS catalog plugin has saved catalogs. It previews what OPDS Plus does not have yet and adds it with the usernames, passwords and sync choice, or makes the list the one of KOReader's plugin. The first time you browse catalogs, a question offers it once. KOReader's OPDS plugin is never changed. Thanks to @rorar for the request.
 - **French translation**: with KOReader set to French, OPDS Plus is shown in French (the translation covers every text of the plugin). The translations are in `l10n/`, one folder per language, and other languages are welcome: see [Translating](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Translating). Thanks to @xma.
 
 ### Changed

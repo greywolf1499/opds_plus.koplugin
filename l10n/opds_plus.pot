@@ -27,6 +27,12 @@ msgid ""
 "Choose a font"
 msgstr ""
 
+#: ui/dialogs/stock_import_dialog.lua
+msgid "%1 catalog will be removed."
+msgid_plural "%1 catalogs will be removed."
+msgstr[0] ""
+msgstr[1] ""
+
 #: ui/search_all.lua
 msgid "%1 found nothing for “%2”."
 msgstr ""
@@ -191,6 +197,16 @@ msgstr ""
 msgid "About OPDS Plus v%1"
 msgstr ""
 
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Add"
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Add %1 catalog"
+msgid_plural "Add %1 catalogs"
+msgstr[0] ""
+msgstr[1] ""
+
 #: ui/dialogs/menu_builder.lua
 msgid "Add OPDS catalog"
 msgstr ""
@@ -202,6 +218,12 @@ msgstr ""
 #: core/download_manager.lua ui/batch_download.lua
 msgid "Add to Downloads"
 msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Added %1 catalog."
+msgid_plural "Added %1 catalogs."
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/dialogs/settings_dialogs.lua
 msgid ""
@@ -427,7 +449,7 @@ msgstr ""
 msgid "Cache size: %1 MB"
 msgstr ""
 
-#: core/sync_manager.lua services/kavita.lua ui/batch_download.lua ui/dialogs/book_info_dialog.lua ui/dialogs/download_builder.lua ui/dialogs/folder_template_dialog.lua ui/dialogs/menu_builder.lua ui/dialogs/pin_dialog.lua ui/search_all.lua
+#: core/sync_manager.lua services/kavita.lua ui/batch_download.lua ui/dialogs/book_info_dialog.lua ui/dialogs/download_builder.lua ui/dialogs/folder_template_dialog.lua ui/dialogs/menu_builder.lua ui/dialogs/pin_dialog.lua ui/dialogs/stock_import_dialog.lua ui/search_all.lua
 msgid "Cancel"
 msgstr ""
 
@@ -1029,6 +1051,12 @@ msgstr ""
 msgid "Formats"
 msgstr ""
 
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Found %1 catalog of KOReader's OPDS plugin that OPDS Plus does not have:"
+msgid_plural "Found %1 catalogs of KOReader's OPDS plugin that OPDS Plus does not have:"
+msgstr[0] ""
+msgstr[1] ""
+
 #: ui/dialogs/book_info_dialog.lua
 msgid "Full Cover"
 msgstr ""
@@ -1122,6 +1150,10 @@ msgid ""
 "Changes apply on next catalog browse."
 msgstr ""
 
+#: ui/dialogs/menu_builder.lua
+msgid "Import from KOReader's OPDS…"
+msgstr ""
+
 #: ui/batch_download.lua
 msgid "Include the book on the device"
 msgid_plural "Include the %1 books on the device"
@@ -1213,6 +1245,16 @@ msgstr ""
 
 #: services/stream_provider.lua
 msgid "Invalid streaming progress position."
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "KOReader's OPDS plugin has %1 catalog that OPDS Plus does not have. Import it?"
+msgid_plural "KOReader's OPDS plugin has %1 catalogs that OPDS Plus does not have. Import them?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "KOReader's OPDS plugin has no catalogs of its own to import."
 msgstr ""
 
 #: ui/dialogs/menu_builder.lua
@@ -1411,6 +1453,10 @@ msgstr ""
 msgid "None available"
 msgstr ""
 
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Not now"
+msgstr ""
+
 #: config/settings_menu.lua
 msgid ""
 "Now using separate fonts for title and details.\n"
@@ -1474,6 +1520,10 @@ msgstr ""
 
 #: ui/dialogs/update_dialog.lua
 msgid "OPDS Plus can't tell where it is installed, so it can't update itself."
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "OPDS Plus has all the catalogs of KOReader's OPDS plugin."
 msgstr ""
 
 #: ui/dialogs/update_dialog.lua
@@ -1683,6 +1733,21 @@ msgstr ""
 msgid "Rename pinned feed"
 msgstr ""
 
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Replace"
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid ""
+"Replace the list of catalogs of OPDS Plus with the one of KOReader's OPDS plugin?\n"
+"\n"
+"Catalogs that are in both keep their settings. The others are removed from OPDS Plus, with their saved pages."
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Replace the list…"
+msgstr ""
+
 #: ui/dialogs/book_info_dialog.lua
 msgid "Reset"
 msgstr ""
@@ -1693,6 +1758,10 @@ msgstr ""
 
 #: ui/dialogs/download_builder.lua
 msgid "Resume stream from page %1"
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Review"
 msgstr ""
 
 #: ui/dialogs/update_dialog.lua
@@ -1960,6 +2029,10 @@ msgstr ""
 msgid "The catalog of this pinned feed was removed. Unpin it?"
 msgstr ""
 
+#: ui/dialogs/stock_import_dialog.lua
+msgid "The catalogs of KOReader's OPDS plugin could not be read."
+msgstr ""
+
 #: services/authentication.lua
 msgid "The certificate trust bundle is unavailable. Authentication discovery was not attempted."
 msgstr ""
@@ -1978,6 +2051,10 @@ msgstr ""
 
 #: services/authentication.lua
 msgid "The linked resource is not an OPDS authentication document."
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "The list of catalogs was replaced."
 msgstr ""
 
 #: config/settings_menu.lua
@@ -2197,8 +2274,20 @@ msgstr ""
 msgid "Username (optional)"
 msgstr ""
 
+#: ui/dialogs/stock_import_dialog.lua
+msgid "Usernames and passwords are copied to OPDS Plus on this device. The list of KOReader's OPDS plugin is not changed."
+msgstr ""
+
 #: ui/dialogs/update_dialog.lua
 msgid "View as plain text"
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "You can import them later from the menu at the top left of the list of catalogs."
+msgstr ""
+
+#: ui/dialogs/stock_import_dialog.lua
+msgid "and %1 more"
 msgstr ""
 
 #: config/settings_menu.lua

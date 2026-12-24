@@ -4,7 +4,7 @@ local ui_stub = require("support.ui")
 
 -- The menu button of a catalog offers to download its books, all at once or the ones the user selects.
 describe("the catalog menus", function()
-	local MenuBuilder, ui, remove_stand_ins, browser, called
+	local MenuBuilder, ui, remove_stand_ins, browser, called, stock
 
 	local DOWNLOAD_ALL = "\u{2B07} Download all books…"
 	local SELECT = "\u{2611} Select books…"
@@ -22,7 +22,10 @@ describe("the catalog menus", function()
 		helper.reset()
 		ui = ui_stub.new()
 		remove_stand_ins = permissive.install()
-		MenuBuilder = helper.load("ui.dialogs.menu_builder", ui.stubs)
+		stock = { available = function() return false end }
+		local stubs = { ["core.stock_import"] = stock }
+		for name, stub in pairs(ui.stubs) do stubs[name] = stub end
+		MenuBuilder = helper.load("ui.dialogs.menu_builder", stubs)
 		called = {}
 		browser = {
 			item_table = {
@@ -103,6 +106,30 @@ describe("the catalog menus", function()
 
 			assert.same({ "search all" }, called)
 			assert.same({ dialog }, ui.closed)
+		end)
+
+		describe("the import of the catalogs of KOReader's OPDS plugin", function()
+			local IMPORT = "Import from KOReader's OPDS…"
+
+			it("is not offered without a file of that plugin", function()
+				for _, text in ipairs(texts(MenuBuilder.buildOPDSMenu(browser))) do
+					assert.not_equal(IMPORT, text)
+				end
+			end)
+
+			it("is offered below Add catalog when there is one, with the sync menu intact", function()
+				stock.available = function() return true end
+				browser.showStockImport = function() called[#called + 1] = "import" end
+				local dialog = MenuBuilder.buildOPDSMenu(browser)
+				local rows = texts(dialog)
+
+				assert.same({ "Add catalog", IMPORT, "", "Sync all catalogs" }, { rows[3], rows[4], rows[5], rows[6] })
+				assert.equals("Set file types to sync", rows[#rows])
+				ui:press(dialog, IMPORT)
+
+				assert.same({ "import" }, called)
+				assert.same({ dialog }, ui.closed)
+			end)
 		end)
 	end)
 

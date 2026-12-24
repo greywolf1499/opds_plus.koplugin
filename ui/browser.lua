@@ -43,6 +43,8 @@ local SearchAll = require("ui.search_all")
 local CatalogManager = require("core.catalog_manager")
 local PinManager = require("core.pin_manager")
 local PinDialog = require("ui.dialogs.pin_dialog")
+local StockImport = require("core.stock_import")
+local StockImportDialog = require("ui.dialogs.stock_import_dialog")
 
 -- Import the catalog utilities
 local CatalogUtils = require("utils.catalog_utils")
@@ -259,6 +261,32 @@ function OPDSBrowser:deleteCatalog(item)
     CatalogManager.deleteCatalog(self.servers, nil, item)
     -- Its pins stay, marked as broken
     self:refreshRoot(-1)
+end
+
+--- Show the catalogs of KOReader's OPDS plugin that OPDS Plus does not have, to import them
+function OPDSBrowser:showStockImport()
+    StockImportDialog.show(self)
+end
+
+--- Offer that import once, when the catalog is opened
+function OPDSBrowser:offerStockImport()
+    StockImportDialog.offer(self)
+end
+
+--- Add the new catalogs of a plan of core/stock_import.lua, or make the list that of KOReader's plugin
+-- @return number How many catalogs were added (a merge)
+function OPDSBrowser:applyStockImport(plan, replace)
+    local added = 0
+    if replace then
+        for __, server in ipairs(StockImport.replace(self.servers, plan)) do
+            FeedCopies.forgetCatalog(server)
+        end
+    else
+        added = StockImport.merge(self.servers, plan)
+    end
+    -- Its pins stay, marked as broken, as when a catalog is deleted
+    self:refreshRoot(-1)
+    return added
 end
 
 function OPDSBrowser:fetchFeed(item_url, headers_only)

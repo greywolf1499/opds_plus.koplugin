@@ -7304,7 +7304,130 @@ local function translations_steps()
     }
 end
 
+-- Importing the catalogs of KOReader's OPDS plugin (#156): settings/opds.lua of the throwaway KO_HOME holds a
+-- catalog OPDS Plus does not have and one it does, the catalog offers the import once, and the preview adds only
+-- the new one, with its credentials.
+local function stockimport_steps()
+    local lfs = require("libs/libkoreader-lfs")
+    local c = checker("stockimport")
+    local p, b, state, stock_file, saved_servers
+    local NEW_URL = BASE .. "/opds/echo?stock=1"
+
+    local function dialog_titled(fragment)
+        for _, entry in ipairs(UIManager._window_stack) do
+            local widget = entry.widget
+            for _, field in ipairs({ "title", "text" }) do
+                local text = type(widget) == "table" and widget[field]
+                if type(text) == "string" and text:find(fragment, 1, true) then return widget end
+            end
+        end
+    end
+
+    local function server_with_url(url)
+        for _, server in ipairs(p.servers) do
+            if server.url == url then return server end
+        end
+    end
+
+    return {
+        function()
+            current = "stockimport"
+            p = plugin()
+            close_browser(p)
+            state = require("core.state_manager").getInstance()
+            stock_file = require("datastorage"):getSettingsDir() .. "/opds.lua"
+            -- Only ever a file of the throwaway KO_HOME is written or removed
+            assert(stock_file:find("^/tmp/opds_plus_test_harness%.%w+/kohome/settings/opds%.lua$"), stock_file)
+            assert(lfs.attributes(stock_file, "mode") == nil, "KO_HOME already has an opds.lua")
+            saved_servers = {}
+            for index = 1, #p.servers do saved_servers[index] = p.servers[index] end
+
+            local existing = add_server(p, "Mock Stock Existing", "/opds/sync")
+            local file = assert(io.open(stock_file, "wb"))
+            file:write(string.format([[return { ["servers"] = {
+                { ["title"] = "Renamed in KOReader", ["url"] = %q },
+                { ["title"] = "Mock Stock New", ["url"] = %q, ["username"] = "reader", ["password"] = "secret", ["sync"] = true },
+            } }
+            ]], existing.url, NEW_URL))
+            file:close()
+            state:setSetting("stock_import_offered", nil)
+
+            p:onShowOPDSPlusCatalog()
+            b = p.opds_browser
+            c.check("A.browser_opened", b ~= nil)
+        end,
+        function()
+            local offer = dialog_titled("OPDS Plus does not have. Import it?")
+            c.check("A.offer_is_shown_once_per_new_catalog", offer ~= nil and offer.text:find("has 1 catalog", 1, true) ~= nil,
+                offer and offer.text)
+            c.check("A.offer_is_remembered", state:getSetting("stock_import_offered", false) == true)
+            c.check("A.nothing_is_imported_by_the_offer", server_with_url(NEW_URL) == nil)
+            c.check("A.not_now_closes_it", press_button(offer, "Not now") == true)
+            c.check("A.offer_is_gone", dialog_titled("OPDS Plus does not have. Import it?") == nil)
+
+            close_browser(p)
+            p:onShowOPDSPlusCatalog()
+            b = p.opds_browser
+            c.check("A.no_second_offer", dialog_titled("OPDS Plus does not have. Import it?") == nil)
+        end,
+        function()
+            b:showStockImport()
+            local preview = dialog_titled("Found 1 catalog")
+            c.check("B.preview_is_shown", preview ~= nil)
+            c.check("B.preview_lists_the_new_catalog", preview ~= nil and preview.title:find("Mock Stock New", 1, true) ~= nil)
+            c.check("B.preview_skips_the_known_one", preview ~= nil and preview.title:find("Renamed in KOReader", 1, true) == nil)
+            c.check("B.cancel_closes_it", preview ~= nil and press_button(preview, "Cancel") == true)
+            c.check("B.cancel_adds_nothing", server_with_url(NEW_URL) == nil)
+
+            b:showStockImport()
+            preview = dialog_titled("Found 1 catalog")
+            c.check("B.add_pressed", preview ~= nil and press_button(preview, "Add 1 catalog") == true)
+            local added = server_with_url(NEW_URL)
+            c.check("B.catalog_added", added ~= nil and added.title == "Mock Stock New")
+            c.check("B.credentials_copied", added ~= nil and added.username == "reader" and added.password == "secret")
+            c.check("B.sync_copied", added ~= nil and added.sync == true)
+            local known = 0
+            for _, server in ipairs(p.servers) do
+                if server.url == BASE .. "/opds/sync" then known = known + 1 end
+            end
+            c.check("B.known_one_not_duplicated", known == 1, known)
+            local kept = server_with_url(BASE .. "/opds/sync")
+            c.check("B.known_one_keeps_its_title", kept ~= nil and kept.title == "Mock Stock Existing")
+            c.check("B.list_is_refreshed", find_item(b, "Mock Stock New") ~= nil)
+            c.check("B.confirmation_is_shown", dialog_titled("Added 1 catalog.") ~= nil)
+            close_window_with_text("Added 1 catalog.")
+
+            p:onFlushSettings()
+            local saved = io.open(p.opds_settings.file, "r")
+            local text = saved and saved:read("*a") or ""
+            if saved then saved:close() end
+            c.check("B.import_is_saved", text:find("Mock Stock New", 1, true) ~= nil)
+
+            b:showStockImport()
+            local none_left = dialog_titled("has all the catalogs")
+            c.check("B.nothing_left_to_add", none_left ~= nil)
+            if none_left then UIManager:close(none_left) end
+        end,
+        function()
+            local after = io.open(stock_file, "r")
+            local text = after and after:read("*a") or ""
+            if after then after:close() end
+            c.check("C.opds_file_is_untouched", text:find("Renamed in KOReader", 1, true) ~= nil
+                and text:find("Mock Stock New", 1, true) ~= nil and text:find("Mock Stock Existing", 1, true) == nil)
+
+            close_browser(p)
+            for index = #p.servers, 1, -1 do table.remove(p.servers, index) end
+            for _, server in ipairs(saved_servers) do table.insert(p.servers, server) end
+            os.remove(stock_file)
+            state:setSetting("stock_import_offered", nil)
+            c.check("C.stock_file_removed", lfs.attributes(stock_file, "mode") == nil)
+            c.finish()
+        end,
+    }
+end
+
 local EXTRA = {
+    { name = "stockimport", steps = stockimport_steps },
     { name = "translations", steps = translations_steps, explicit = true },
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },

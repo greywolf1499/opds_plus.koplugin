@@ -19,6 +19,7 @@ local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
 local HttpClient = require("services.http_client")
 local RequestHeaders = require("utils.request_headers")
 local StateManager = require("core.state_manager")
+local StockImport = require("core.stock_import")
 local UrlUtils = require("utils.url_utils")
 
 local OPDSMenuBuilder = {}
@@ -69,70 +70,86 @@ end
 -- @return table ButtonDialog widget
 function OPDSMenuBuilder.buildOPDSMenu(browser)
 	local dialog
+	local buttons = {
+		{ {
+			text = Constants.ICONS.SEARCH .. " " .. _("Search all catalogs…"),
+			callback = function()
+				UIManager:close(dialog)
+				browser:searchAllCatalogs()
+			end,
+			align = "left",
+		} },
+		{},
+		{ {
+			text = _("Add catalog"),
+			callback = function()
+				UIManager:close(dialog)
+				browser:addEditCatalog()
+			end,
+			align = "left",
+		} },
+	}
+	-- Only when KOReader's OPDS plugin has a settings file to read
+	if StockImport.available() then
+		table.insert(buttons, { {
+			text = _("Import from KOReader's OPDS…"),
+			callback = function()
+				UIManager:close(dialog)
+				browser:showStockImport()
+			end,
+			align = "left",
+		} })
+	end
+	for __, row in ipairs({
+		{},
+		{ {
+			text = _("Sync all catalogs"),
+			callback = function()
+				UIManager:close(dialog)
+				NetworkMgr:runWhenConnected(function()
+					browser.sync_force = false
+					browser:checkSyncDownload()
+				end)
+			end,
+			align = "left",
+		} },
+		{ {
+			text = _("Force sync all catalogs"),
+			callback = function()
+				UIManager:close(dialog)
+				NetworkMgr:runWhenConnected(function()
+					browser.sync_force = true
+					browser:checkSyncDownload()
+				end)
+			end,
+			align = "left",
+		} },
+		{ {
+			text = _("Set max number of files to sync"),
+			callback = function()
+				browser:setMaxSyncDownload()
+			end,
+			align = "left",
+		} },
+		{ {
+			text = _("Set sync folder"),
+			callback = function()
+				browser:setSyncDir()
+			end,
+			align = "left",
+		} },
+		{ {
+			text = _("Set file types to sync"),
+			callback = function()
+				browser:setSyncFiletypes()
+			end,
+			align = "left",
+		} },
+	}) do
+		table.insert(buttons, row)
+	end
 	dialog = ButtonDialog:new {
-		buttons = {
-			{ {
-				text = Constants.ICONS.SEARCH .. " " .. _("Search all catalogs…"),
-				callback = function()
-					UIManager:close(dialog)
-					browser:searchAllCatalogs()
-				end,
-				align = "left",
-			} },
-			{},
-			{ {
-				text = _("Add catalog"),
-				callback = function()
-					UIManager:close(dialog)
-					browser:addEditCatalog()
-				end,
-				align = "left",
-			} },
-			{},
-			{ {
-				text = _("Sync all catalogs"),
-				callback = function()
-					UIManager:close(dialog)
-					NetworkMgr:runWhenConnected(function()
-						browser.sync_force = false
-						browser:checkSyncDownload()
-					end)
-				end,
-				align = "left",
-			} },
-			{ {
-				text = _("Force sync all catalogs"),
-				callback = function()
-					UIManager:close(dialog)
-					NetworkMgr:runWhenConnected(function()
-						browser.sync_force = true
-						browser:checkSyncDownload()
-					end)
-				end,
-				align = "left",
-			} },
-			{ {
-				text = _("Set max number of files to sync"),
-				callback = function()
-					browser:setMaxSyncDownload()
-				end,
-				align = "left",
-			} },
-			{ {
-				text = _("Set sync folder"),
-				callback = function()
-					browser:setSyncDir()
-				end,
-				align = "left",
-			} },
-			{ {
-				text = _("Set file types to sync"),
-				callback = function()
-					browser:setSyncFiletypes()
-				end,
-				align = "left",
-			} },
-		},
+		buttons = buttons,
 		shrink_unneeded_width = true,
 		anchor = function()
 			return browser.title_bar.left_button.image.dimen
