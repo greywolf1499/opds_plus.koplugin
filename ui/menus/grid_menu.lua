@@ -61,10 +61,20 @@ local GRID_CONFIG = {
     show_author = true,
 }
 
+-- Heights of a line of the title and of the author. Font:getFace() scales the size of a font to the screen, so
+-- they have to be scaled too, or the text is taller than the room it gets.
+local function titleLineHeight(title_size)
+    return math.ceil(Screen:scaleBySize(title_size) * 1.3)
+end
+
+local function authorLineHeight(info_size)
+    return math.ceil(Screen:scaleBySize(info_size) * 1.2)
+end
+
 -- Height the cell lays the text out in, so that the row is sized for what it really draws.
 local function textAreaHeight(title_size, info_size)
-    local title_height = math.ceil(title_size * 1.3) * GRID_CONFIG.title_lines_max
-    local author_height = GRID_CONFIG.show_author and math.ceil(info_size * 1.2) or 0
+    local title_height = titleLineHeight(title_size) * GRID_CONFIG.title_lines_max
+    local author_height = GRID_CONFIG.show_author and authorLineHeight(info_size) or 0
     local title_author_gap = GRID_CONFIG.show_author and 4 or 0
     return title_height + title_author_gap + author_height
 end
@@ -173,15 +183,10 @@ function OPDSGridCell:init()
         info_color = Blitbuffer.COLOR_BLACK
     end
 
-    -- Calculate text area width (should match cover width for alignment)
-    local text_width = self.cover_width
-
     -- Calculate FIXED heights for uniform alignment across all cells
-    local title_line_height = math.ceil(title_size * 1.3)
-    local title_fixed_height = title_line_height * GRID_CONFIG.title_lines_max
+    local title_fixed_height = titleLineHeight(title_size) * GRID_CONFIG.title_lines_max
 
-    local author_line_height = math.ceil(info_size * 1.2)
-    local author_fixed_height = GRID_CONFIG.show_author and author_line_height or 0
+    local author_fixed_height = GRID_CONFIG.show_author and authorLineHeight(info_size) or 0
 
     local title_author_gap = GRID_CONFIG.show_author and 4 or 0
     local cover_text_gap = 6
@@ -206,6 +211,8 @@ function OPDSGridCell:init()
     local frame_padding_bottom = math.max(0, GRID_CONFIG.cell_padding - underline_size - underline_gap)
 
     local inner_width = self.cell_width - (GRID_CONFIG.cell_padding * 2) - (cell_bordersize * 2)
+    -- The text gets the whole cell: in landscape the covers are much narrower, and titles would be cut off
+    local text_width = inner_width
     local inner_height = frame_height - GRID_CONFIG.cell_padding - frame_padding_bottom
         - (cell_bordersize * 2)
 
