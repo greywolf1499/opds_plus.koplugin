@@ -332,6 +332,19 @@ Kavita's feed cursor comes directly from `chapter.PagesRead` in
 [OpdsService](https://github.com/Kareadita/Kavita/blob/a9cdf1cad9ae14f88a295c3a6fc7993f9823d59d/Kavita.Services/OpdsService.cs#L1277);
 unlike standard PSE positions, it is zero-based until completion uses the page count.
 
+### Translations
+
+```bash
+HARNESS_LANGUAGE=fr tools/e2e/catalog/run.sh translations
+```
+
+The explicit `translations` scenario starts KOReader in French (`HARNESS_LANGUAGE` is the name of a folder of
+KOReader's `l10n`; `reader_seed.lua` writes it to the settings) after `run.sh` has compiled the catalogues with
+`scripts/l10n.py compile`. It checks that the plugin list shows the translated description from `_meta.lua`, that
+the menu, the cover size setting, a placeholder and a plural form are in French, and that KOReader's own texts are
+untouched. It fails in any other language. The same scenario for another translation needs its expected texts in
+`driver.lua`.
+
 ### Screenshots
 
 The `nontouch` scenario checks unfocused grid rows against a repaint with the underline disabled.

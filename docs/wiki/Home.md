@@ -31,6 +31,7 @@ The [changelog](https://github.com/greywolf1499/opds_plus.koplugin/blob/main/CHA
 - Server guides: [Calibre-Web](Calibre-Web), [Kavita](Kavita), [Komga](Komga) and [OPDS 2.0](OPDS-2.0) catalogs.
 - [Troubleshooting](Troubleshooting): what the error messages mean and what to do.
 - [Known Limitations](Known-Limitations): what OPDS Plus does not do.
+- [Translating](Translating): OPDS Plus speaks French, and you can add your language or improve one.
 
 ## Links
 

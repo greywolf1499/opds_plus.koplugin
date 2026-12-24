@@ -19,4 +19,5 @@
 
 - [Troubleshooting](Troubleshooting)
 - [Known limitations](Known-Limitations)
+- [Translating](Translating)
 - [Issues](https://github.com/greywolf1499/opds_plus.koplugin/issues)

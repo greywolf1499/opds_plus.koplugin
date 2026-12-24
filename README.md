@@ -34,6 +34,7 @@ More screenshots are in the [Gallery](https://github.com/greywolf1499/opds_plus.
 - **Sync, gestures and keys**: sync actions for KOReader's gestures, and D-pad navigation on devices with hardware keys
 - **Custom HTTP headers**: for catalogs behind Cloudflare Access (Zero Trust) or a similar gateway
 - **Self-updating**: update from within KOReader and roll back if needed
+- **Translated**: follows KOReader's language, now in French, with [more welcome](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Translating)
 
 ## 📥 Quick install
 
@@ -70,12 +71,14 @@ The [wiki](https://github.com/greywolf1499/opds_plus.koplugin/wiki) is the user 
 - Servers: [Calibre-Web](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Calibre-Web), [Kavita](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Kavita), [Komga](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Komga) and [OPDS 2.0 catalogs](https://github.com/greywolf1499/opds_plus.koplugin/wiki/OPDS-2.0)
 - [Troubleshooting](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Troubleshooting): what the messages mean and what to do
 - [Known Limitations](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Known-Limitations)
+- [Translating](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Translating): add a language or improve one
 
 ## 🤝 Contributing
 
 Contributions are welcome:
 
 - **Report bugs** or **suggest features** by opening an [issue](https://github.com/greywolf1499/opds_plus.koplugin/issues)
+- **Translate**: fix a word or add a language, with no code: [Translating](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Translating)
 - **Submit a pull request**: fork the repository, branch from `main`, make your change and describe it clearly
 - **Improve the docs**: the wiki is generated from `docs/wiki/` in the repository, so documentation changes go there
 
@@ -89,6 +92,7 @@ OPDS Plus collects no analytics and sends nothing to its author. It talks only t
 
 - **Original OPDS Plugin**: KOReader development team
 - **Enhancement Development**: greywolf1499
+- **Translations**: French by [@xma](https://github.com/xma)
 - Built upon the excellent [KOReader](https://github.com/koreader/koreader) e-reader software
 
 ## 📜 License
