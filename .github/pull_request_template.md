@@ -13,6 +13,7 @@ Describe the changes in this PR.
 - [ ] UI/UX improvement
 - [ ] Refactor / code cleanup
 - [ ] Documentation update
+- [ ] Translation
 
 ## Checklist
 
@@ -20,6 +21,7 @@ Describe the changes in this PR.
 - [ ] I have checked for Lua errors in `crash.log`
 - [ ] I have updated the README/CHANGELOG if needed
 - [ ] I have kept changes focused and minimal
+- [ ] Texts a person reads are wrapped in `_()` and written as whole sentences (see [Translations](../blob/main/CONTRIBUTING.md#translations)); for a translation, `python3 scripts/l10n.py check` passes
 
 ## Screenshots
 

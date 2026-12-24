@@ -36,7 +36,7 @@ COMPILED = Path("LC_MESSAGES") / "koreader.mo"
 # The functions of KOReader's gettext: _, N_ = ngettext, C_ = pgettext, NC_ = npgettext
 XGETTEXT_KEYWORDS = ("_", "N_:1,2", "C_:1c,2", "NC_:1c,2,3")
 LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}(_[A-Z]{2})?$")
-PLACEHOLDER = re.compile(r"%\d+")
+PLACEHOLDER = re.compile(r"%\d+|\{[A-Za-z]+\}")  # %1, and the names of a folder template, such as {Author}
 HEADER = (
     "Project-Id-Version: opds_plus.koplugin",
     "MIME-Version: 1.0",

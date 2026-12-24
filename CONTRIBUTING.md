@@ -18,6 +18,7 @@ First off, thank you for considering contributing to OPDS Plus! It's people like
 		- [Git Commit Messages](#git-commit-messages)
 		- [Documentation Style](#documentation-style)
 		- [Wiki](#wiki)
+	- [Translations](#translations)
 	- [Development Setup](#development-setup)
 		- [Prerequisites](#prerequisites)
 		- [Setting Up Development Environment](#setting-up-development-environment)
@@ -87,9 +88,9 @@ Unsure where to begin? Look for issues labeled:
 1. Ensure your code follows the [Lua style guidelines](#lua-code-style)
 2. Run `luacheck .` (it must report 0 warnings and 0 errors) and `scripts/test.sh`
 3. Add or update tests for the behavior you changed. For a bug fix, write the test that fails first
-4. Update the README.md with details of changes if applicable
+4. Update the documentation if you changed what users see: the wiki pages in `docs/wiki/` hold the user guide, the settings reference and the known limitations (see [Wiki](#wiki)). The README is a short overview, so touch it only when a headline feature changes
 5. Add a line under `## [Unreleased]` in CHANGELOG.md following the existing format. Leave the version in `opds_plus_version.lua` alone (`_meta.lua` reads it from there): maintainers raise it when they cut a release
-6. Fill in the pull request template. CI runs luacheck, the tests and a build of the release archive, and all of them must pass
+6. Fill in the pull request template. CI runs luacheck, the documentation link check, the tests and a build of the release archive, and all of them must pass
 7. Your PR will be reviewed by maintainers
 8. Address any requested changes
 9. Once approved, your PR will be merged
@@ -187,6 +188,56 @@ pages in `docs/wiki/` with a pull request, as with code; edits made in the wiki'
 the next sync. Link between pages by their file name without `.md` (`[Updating](Updating)`), and to images by
 their `raw.githubusercontent.com` address on `main`.
 
+The README is only a landing page (what OPDS Plus is, a quick install, and links to the wiki, with the first two
+screenshots); the guide, the settings reference (`Settings.md`), the screenshots (`Gallery.md`) and the known
+limitations (`Known-Limitations.md`) live in the wiki. The README ships inside the release archive, where relative
+links lead nowhere: link to the wiki by its `https://github.com/greywolf1499/opds_plus.koplugin/wiki/<Page>` address
+and to files of the repository by their `.../blob/main/<path>` address. Only images in `.github/` may stay relative.
+
+`python3 scripts/check_docs.py` checks every link of the README, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md and
+the wiki pages: the files and the `#anchors` they point to must exist. CI runs it, so run it after you rename a
+heading or a page.
+
+## Translations
+
+OPDS Plus follows KOReader's language, and the translations are in `l10n/`: the template `opds_plus.pot` and, for each
+language, `l10n/<code>/LC_MESSAGES/koreader.po`, where the code is the name of the language's folder in KOReader's own
+`l10n` (`fr`, `it_IT`, `pt_BR`). The [Translating](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Translating)
+page of the wiki is the guide for translators. The `.mo` files that KOReader reads are not in git: the release build
+compiles them from the `.po` files, and `python3 scripts/l10n.py compile` builds them to try a translation.
+
+**Writing texts that can be translated.** `spec/unit/i18n_source_spec.lua` checks that texts are literals, whole and not
+joined, and `scripts/l10n.py check` that the template matches the source.
+
+- Wrap every text a person reads in `_("...")`. Use `N_("%1 book", "%1 books", n)` for a text with a number in it,
+  and `C_("context", "...")` when the same English word needs different translations.
+- Give a literal, because `xgettext` reads the source and cannot run it: `_(name)` and `_("a" .. b)` are not found.
+- Write whole sentences with `%1`, `%2` for the values, and fill them with `T(_("Copy of %1"), name)`. Never join
+  pieces (`_("Copy of ") .. name`), since another language puts the words in another order.
+- Do not start or end a text with a space, and do not put a translated text next to another one.
+- Put a `-- translators: ...` comment on the line above a text whose place is not obvious ("the Spacious layout of the
+  grid"); it is shown to the translator.
+- Never use `_` as a variable name in a file that has `local _ = require("gettext")`; `socket.skip(1, ...)` drops a
+  value.
+- A text that a module needs while it loads is translated with the language KOReader had then. `main.lua` loads the
+  translations first (`core/i18n.lua`), so this works, but a text kept in a setting must be kept in English and
+  translated where it is shown (see `utils/preset_labels.lua`).
+
+**You do not have to touch `l10n/` when you change a text.** The template is brought up to date by the maintainer
+before a release (a string freeze, announced in an issue), so that translators work on the final texts:
+
+```bash
+python3 scripts/l10n.py extract     # rewrite l10n/opds_plus.pot from the source
+python3 scripts/l10n.py update      # merge it into every language; changed texts become #, fuzzy
+python3 scripts/l10n.py check       # the template is current and every catalogue is sound
+python3 scripts/l10n.py stats       # how much of each language is translated
+```
+
+This needs GNU gettext (`xgettext`, `msgmerge`, `msginit`); `compile`, `stats` and `check --no-extract` need only
+Python 3. CI checks the catalogues and warns when the template is behind the source (a release needs it current).
+A pull request that adds or changes a language is reviewed like code: `check` must pass, and a translation by someone
+who knows the language is better than a machine's.
+
 ## Development Setup
 
 ### Prerequisites
@@ -252,8 +303,9 @@ opds_plus.koplugin/
 ├── services/                 # HTTP client, cover cache and loaders, Kavita streaming, the self-updater
 ├── ui/                       # The browser (browser.lua), dialogs/ and the list, grid and cover menus/
 ├── utils/                    # Pure helpers: URLs, files, catalogs, headers, JSON, URI templates, versions
+├── l10n/                     # Translations: the template and one .po per language (the release holds the compiled .mo)
 ├── spec/                     # Automated tests (not part of the release archive)
-├── scripts/                  # Test tooling and the release build (not part of the release archive)
+├── scripts/                  # Test tooling, the release build, the translation tooling and the docs link check (not part of the release archive)
 ├── tools/e2e/                # End-to-end kits in a headless KOReader (not part of the release archive)
 ├── docs/wiki/                # Source of the GitHub wiki (not part of the release archive)
 └── .github/workflows/        # CI, release and wiki sync workflows
@@ -278,7 +330,7 @@ opds_plus.koplugin/
 
 ### Release Archive
 
-`scripts/build_release.py` builds `dist/opds_plus.koplugin.zip` (and a `.sha256` file) from an allow-list: the plugin files at the top level and the `config/`, `core/`, `models/`, `services/`, `ui/` and `utils/` directories. Tests, scripts and docs are left out. The script refuses to build when it finds Lua code outside its lists, so a new file can't be forgotten by accident:
+`scripts/build_release.py` builds `dist/opds_plus.koplugin.zip` (and a `.sha256` file) from an allow-list: the plugin files at the top level, `README.md`, `CHANGELOG.md` and `LICENSE`, and the `config/`, `core/`, `models/`, `services/`, `ui/` and `utils/` directories. Tests, scripts and docs are left out. The translations are the one exception to "what git tracks": the archive holds a `koreader.mo` compiled from each `l10n/<code>/LC_MESSAGES/koreader.po` once it passes `scripts/l10n.py check`, and no `.po` or `.pot`; a catalogue with a problem fails the build. The script refuses to build when it finds Lua code outside its lists, so a new file can't be forgotten by accident:
 
 - New plugin code in a new top-level file or directory: add it to `SHIPPED` in `scripts/build_release.py`
 - A new top-level directory that is not plugin code, such as a tools directory: add it to `NON_RUNTIME` in `scripts/build_release.py` and in `spec/helper.lua`
@@ -286,7 +338,7 @@ opds_plus.koplugin/
 ```bash
 python3 scripts/build_release.py               # writes dist/opds_plus.koplugin.zip
 python3 scripts/build_release.py --tag v1.6.0  # also checks the version and writes dist/RELEASE_NOTES.md
-python3 -m unittest discover -s scripts        # the build script's own tests
+python3 -m unittest discover -s scripts        # the tests of the build script, the docs link check and the translation tooling
 ```
 
 **Cutting a release** (maintainers): raise `VERSION` in `opds_plus_version.lua` and the **Version** line near the top of README.md, turn `## [Unreleased]` in CHANGELOG.md into `## [X.Y.Z] - date` (with a new empty `[Unreleased]` above it and a link definition at the bottom), merge, then push an annotated `vX.Y.Z` tag. `release.yml` refuses a tag that does not match `VERSION` and the newest CHANGELOG entry, and publishes that entry as the release notes, which is also what **Check for updates** shows in KOReader. Write it for users.
@@ -330,7 +382,7 @@ spec/
 
 **Contract tests.** The stand-ins are small, so they could drift from what KOReader really does. `scripts/test.sh --contract` checks them against a real KOReader in `KOREADER_DIR` (default `/usr/lib/koreader`). CI does not run these, because KOReader is not installed there, and they skip themselves when it is not found.
 
-**End-to-end kits.** `tools/e2e/` drives the plugin inside a real, headless KOReader: catalog browsing against a mock OPDS server (`tools/e2e/catalog/run.sh`), the self-updater against a mock of GitHub (`tools/e2e/ota/run.sh`) and a smoke run against real catalogs (`tools/e2e/opds/live.sh`). CI does not run them either; see [tools/e2e/README.md](tools/e2e/README.md) for what each one checks and when to run it. `tools/e2e/catalog/screenshots.sh` regenerates the README screenshots.
+**End-to-end kits.** `tools/e2e/` drives the plugin inside a real, headless KOReader: catalog browsing against a mock OPDS server (`tools/e2e/catalog/run.sh`), the self-updater against a mock of GitHub (`tools/e2e/ota/run.sh`) and a smoke run against real catalogs (`tools/e2e/opds/live.sh`). CI does not run them either; see [tools/e2e/README.md](tools/e2e/README.md) for what each one checks and when to run it. `tools/e2e/catalog/screenshots.sh` regenerates the screenshots: the [wiki's Gallery](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Gallery) (`docs/wiki/Gallery.md`) shows them all and the README the first two.
 
 ### Editor Diagnostics (LuaLS)
 
@@ -370,11 +422,12 @@ This is a local gate: CI does not currently install KOReader or LuaLS.
 
 | Job | What it does |
 |-----|--------------|
-| `lint` | `luacheck . --config .luacheckrc` |
+| `lint` | `luacheck . --config .luacheckrc`, then `python3 scripts/check_docs.py` (the links and anchors of the documentation) |
 | `test` | `scripts/setup_test_env.sh`, then `scripts/test.sh` |
+| `l10n` | `python3 scripts/l10n.py check --no-extract` (the catalogues are sound), then `check` (the template is current: a warning on a pull request, an error for a release), and the translation progress as the job summary |
 | `package` | Tests `scripts/build_release.py`, builds the release archive with it, extracts it and runs the specs against the extracted copy, so a file missing from the archive fails the build |
 
-All three must pass. `release.yml` runs the same workflow for a `v*` tag and publishes the archive that passed. `wiki-sync.yml` mirrors `docs/wiki/` to the wiki after a push to `main` (see [Wiki](#wiki)).
+All four must pass. `release.yml` runs the same workflow for a `v*` tag and publishes the archive that passed. `wiki-sync.yml` mirrors `docs/wiki/` to the wiki after a push to `main` (see [Wiki](#wiki)).
 
 ### Manual Testing Checklist
 

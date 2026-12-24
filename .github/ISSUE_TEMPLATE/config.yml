@@ -9,3 +9,6 @@ contact_links:
   - name: Report a Bug
     url: https://github.com/greywolf1499/opds_plus.koplugin/issues/new?template=bug_report.md
     about: Report a reproducible bug
+  - name: Translate OPDS Plus
+    url: https://github.com/greywolf1499/opds_plus.koplugin/wiki/Translating
+    about: Add a language or improve one, with no code

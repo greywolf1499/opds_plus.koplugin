@@ -179,6 +179,11 @@ class CheckTest(unittest.TestCase):
     def test_reordered_placeholders_are_fine(self):
         self.assertEqual(self.problems('msgid "%1 of %2"\nmsgstr "%2 sur %1"\n'), [])
 
+    def test_the_names_of_a_folder_template_must_stay_as_they_are(self):
+        source = "Try {Author}/[{Series}]"
+        self.assertEqual(self.problems(f'msgid "{source}"\nmsgstr "Essayez {{Author}}/[{{Series}}]"\n'), [])
+        self.assertTrue(self.problems(f'msgid "{source}"\nmsgstr "Essayez {{Auteur}}/[{{Série}}]"\n'))
+
     def test_a_plural_needs_every_form_the_header_names(self):
         self.assertTrue(
             self.problems('msgid "a"\nmsgid_plural "as"\nmsgstr[0] "x"\n'),
