@@ -12,7 +12,6 @@
 local DocumentRegistry = require("document/documentregistry")
 local _ = require("gettext")
 
-local Constants = require("models.constants")
 local CatalogUtils = require("utils.catalog_utils")
 local UrlUtils = require("utils.url_utils")
 local FileUtils = require("utils.file_utils")
@@ -335,7 +334,7 @@ local function publicationItem(publication, build_href, context, language, debug
 		table.insert(item.acquisitions, stream)
 	end
 
-	local title = localized(metadata.title, language) or _(Constants.DEFAULT_TITLE)
+	local title = localized(metadata.title, language) or _("Unknown")
 	local author = authorOf(metadata, language)
 	item.text = author and (title .. " - " .. author) or title
 	item.series, item.series_index = seriesOf(metadata, language)
@@ -432,7 +431,7 @@ local function facetLink(link, item_url, build_href, language)
 	local count = tonumber(properties.numberOfItems)
 	local rels = relSet(link.rel)
 	return {
-		title = localized(link.title, language) or _(Constants.DEFAULT_TITLE),
+		title = localized(link.title, language) or _("Unknown"),
 		href = href,
 		["thr:count"] = count and string.format("%d", count) or nil,
 		["opds:activeFacet"] = (rels.self or href == item_url) and "true" or nil,
@@ -547,7 +546,7 @@ function Opds2Mapper.map(catalog, item_url, browser_context, debug_callback)
 						addFacet(group_title, link)
 					end
 				elseif not rels.self then
-					local title = localized(link.title, language) or _(Constants.DEFAULT_TITLE)
+					local title = localized(link.title, language) or _("Unknown")
 					if group_title then
 						title = group_title .. " - " .. title
 					end
@@ -570,7 +569,7 @@ function Opds2Mapper.map(catalog, item_url, browser_context, debug_callback)
 				if shelves_in_place then
 					addPublications(group.publications)
 				else
-					table.insert(item_table, folderItem(title or _(Constants.DEFAULT_TITLE),
+					table.insert(item_table, folderItem(title or _("Unknown"),
 						item_url .. SHELF_FRAGMENT .. index, #group.publications))
 				end
 			else

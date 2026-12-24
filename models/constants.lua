@@ -165,31 +165,22 @@ local Constants = {
 		PIN = "\u{F08D}", -- Thumbtack, drawn by the bundled nerdfonts/symbols.ttf fallback font
 	},
 
-	-- Default Display Values
-	DEFAULT_TITLE = "Unknown",
-	DEFAULT_AUTHOR = "Unknown Author",
-	DEFAULT_FILENAME = "<server filename>",
-
 	-- Default Cover Size Presets
 	COVER_SIZE_PRESETS = {
 		{
 			name = "Compact",
-			description = "8 books per page",
 			ratio = 0.08,
 		},
 		{
 			name = "Regular",
-			description = "6 books per page (default)",
 			ratio = 0.10,
 		},
 		{
 			name = "Large",
-			description = "4 books per page",
 			ratio = 0.15,
 		},
 		{
 			name = "Extra Large",
-			description = "3 books per page",
 			ratio = 0.20,
 		},
 	},

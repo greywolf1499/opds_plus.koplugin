@@ -12,6 +12,7 @@ local logger = require("logger")
 local url = require("socket.url")
 local util = require("util")
 local _ = require("gettext")
+local T = require("ffi/util").template
 
 local Constants = require("models.constants")
 local OPDSPSE = require("services.kavita")
@@ -63,7 +64,7 @@ function DownloadDialogBuilder.buildDownloadDialog(browser, item, filename, crea
 				table.insert(stream_buttons, {
 					{
 						text = Constants.ICONS.STREAM_RESUME .. " " ..
-							_("Resume stream from page") .. " " .. acquisition.last_read,
+							T(_("Resume stream from page %1"), acquisition.last_read),
 						callback = function()
 							OPDSPSE:openBook(browser, item, acquisition, false, true)
 							UIManager:close(browser.download_dialog)

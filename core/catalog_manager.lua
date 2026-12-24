@@ -6,6 +6,7 @@ local Constants = require("models.constants")
 local PinManager = require("core.pin_manager")
 local RequestHeaders = require("utils.request_headers")
 local _ = require("gettext")
+local T = require("ffi/util").template
 
 local CatalogManager = {}
 
@@ -431,7 +432,7 @@ end
 function CatalogManager.duplicateCatalog(server, new_title)
 	local headers = RequestHeaders.copy(server.headers)
 	return {
-		title = new_title or _("Copy of ") .. server.title,
+		title = new_title or T(_("Copy of %1"), server.title),
 		url = server.url,
 		username = server.username,
 		password = server.password,

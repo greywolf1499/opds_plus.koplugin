@@ -107,8 +107,8 @@ function OPDS:getAvailableFonts()
     local fonts = {}
 
     -- Add KOReader's built-in UI fonts first
-    table.insert(fonts, { name = "Default UI (Noto Sans)", value = "smallinfofont" })
-    table.insert(fonts, { name = "Alternative UI", value = "infofont" })
+    table.insert(fonts, { name = _("Default UI (Noto Sans)"), value = "smallinfofont" })
+    table.insert(fonts, { name = _("Alternative UI"), value = "infofont" })
 
     -- Scan font directories for available fonts
     local font_dirs = {
