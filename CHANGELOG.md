@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+### Changed
+
+- **Documentation**: the README is now a short overview; the full guide, the settings reference, the screenshots and the known limitations live in the wiki.
+
 ## [1.7.1] - 2026-12-25
 
 A small release: Grid View titles are no longer cut off, and Calibre-Web's Kobo EPUBs have their own name. Update from within KOReader: **OPDS Plus Catalog → Settings → Updates → Check for updates**.
