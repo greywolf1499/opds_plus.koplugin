@@ -6,13 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-25
+
+A small release: Grid View titles are no longer cut off, and Calibre-Web's Kobo EPUBs have their own name. Update from within KOReader: **OPDS Plus Catalog → Settings → Updates → Check for updates**.
+
 ### Changed
 
 - **KEPUB downloads**: Calibre-Web lists a Kobo EPUB (KEPUB) next to the plain EPUB, with the same type and no title, so both showed as **EPUB**. The book's details and the download choices now call the Kobo one **KEPUB**; it is still saved and opened as an EPUB. Thanks to @xma.
 
 ### Fixed
 
-- **Titles in Grid View**: Titles and authors use the whole width of their cell instead of the width of the cover, so they are no longer cut off when the covers are narrow, such as in landscape. A long title gets its second line on high-density screens, where only one was drawn.
+- **Titles in Grid View**: Titles and authors use the whole width of their cell instead of the width of the cover, so they are no longer cut off when the covers are narrow, such as in landscape. A long title gets its second line on high-density screens, where only one was drawn. On high-density screens a page holds fewer rows, because each row now has the room its text needs. Thanks to @sj62.
 
 ## [1.7.0] - 2026-12-06
 
@@ -289,7 +293,8 @@ OAuth login and downloaded-book progress synchronization are not included.
 - Derivative of KOReader's built-in OPDS plugin with major UI/UX enhancements.
 - Licensed under AGPLv3 consistent with KOReader.
 
-[Unreleased]: https://github.com/greywolf1499/opds_plus.koplugin/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/greywolf1499/opds_plus.koplugin/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.7.1
 [1.7.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.7.0
 [1.6.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.6.0
 [1.5.0]: https://github.com/greywolf1499/opds_plus.koplugin/releases/tag/v1.5.0
