@@ -18,6 +18,8 @@ and downloading books straight to your e-reader. It reads OPDS 1 and OPDS 2.0 ca
   **Updates** and **Developer**.
 - On a Kindle or a Kobo, **Check for updates** works from 1.7.0: install it by hand once (see [Updating](Updating)).
 - 1.7.1: Grid View titles are no longer cut off, and Calibre-Web's Kobo EPUBs show as KEPUB.
+- 1.8.0: OPDS Plus is [translated](Translating) (French to begin with), and
+  [imports the catalogs of KOReader's OPDS plugin](Views-and-Features#importing-the-catalogs-of-koreaders-opds-plugin).
 
 The [changelog](https://github.com/greywolf1499/opds_plus.koplugin/blob/main/CHANGELOG.md) lists every release.
 
