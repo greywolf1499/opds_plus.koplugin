@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Titles in Grid View**: Titles and authors use the whole width of their cell instead of the width of the cover, so they are no longer cut off when the covers are narrow, such as in landscape. A long title gets its second line on high-density screens, where only one was drawn.
+
 ## [1.7.0] - 2026-12-06
 
 **Kindle, Kobo and other e-readers where KOReader runs from its own folder: install this release by hand once.** Up to 1.6.0, **Check for updates** fails there (#142); from 1.7.0 on, updates from within KOReader work. Elsewhere: **OPDS Plus Catalog → Settings → Updates → Check for updates**.
