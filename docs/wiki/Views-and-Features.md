@@ -186,6 +186,23 @@ Inside a catalog, the same menu's **Add catalog** saves the page you are on as a
 catalog list** lists it above your catalogs instead, using the login of the catalog it belongs to (see
 [Pinned feeds](#pinned-feeds)).
 
+### Importing the catalogs of KOReader's OPDS plugin
+
+If you already use KOReader's own OPDS catalog plugin, OPDS Plus can copy its catalogs, so you do not type them
+again.
+
+- The first time you browse catalogs after KOReader's plugin has catalogs OPDS Plus does not have, a question
+  offers to review them. **Not now** is final; the import stays in the menu.
+- Any time: tap the menu at the top left of the list of catalogs and select **Import from KOReader's OPDS…**. The
+  entry is there only when KOReader's OPDS plugin has saved catalogs on this device.
+- The preview lists what is new. **Add** appends those catalogs, with their username, password, original names
+  option and sync tick, and leaves everything else as it is. A catalog counts as the same when its address and
+  username are the same; the six catalogs both plugins start with are not offered again once you removed them.
+- **Replace the list…** makes the list the one of KOReader's plugin, after a confirmation: catalogs that are in
+  both keep their settings (headers, download folders and the like), the others are removed with their saved pages.
+
+Nothing is changed in KOReader's OPDS plugin, and the passwords are copied on this device only.
+
 ### Catalog loading
 
 Catalog requests, parsing and mapping run in the background. Tap or press a key while

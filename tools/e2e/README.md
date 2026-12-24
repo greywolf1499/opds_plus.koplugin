@@ -332,6 +332,14 @@ Kavita's feed cursor comes directly from `chapter.PagesRead` in
 [OpdsService](https://github.com/Kareadita/Kavita/blob/a9cdf1cad9ae14f88a295c3a6fc7993f9823d59d/Kavita.Services/OpdsService.cs#L1277);
 unlike standard PSE positions, it is zero-based until completion uses the page count.
 
+### Importing the catalogs of KOReader's OPDS plugin
+
+The `stockimport` scenario writes a `settings/opds.lua` into the throwaway `KO_HOME` (and removes it again): one
+catalog OPDS Plus has under another name and one it does not, with a login. It checks that opening the catalog
+offers the import once, that **Not now** is remembered, that the preview lists only the new catalog, that **Add**
+copies its login and sync choice without duplicating the known one, that the result is saved, and that the file of
+KOReader's plugin is left as it was.
+
 ### Translations
 
 ```bash
