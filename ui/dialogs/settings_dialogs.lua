@@ -8,8 +8,10 @@ local SpinWidget = require("ui/widget/spinwidget")
 local UIManager = require("ui/uimanager")
 local Constants = require("models.constants")
 local FeedCache = require("services.feed_cache")
+local PresetLabels = require("utils.preset_labels")
 local ImageLoader = require("services.image_loader")
 local _ = require("gettext")
+local N_ = _.ngettext
 local T = require("ffi/util").template
 
 local SettingsDialogs = {}
@@ -37,7 +39,7 @@ function SettingsDialogs.showCoverSizeMenu(plugin, on_change)
 	for i = 1, #presets do
 		local preset = presets[i]
 		local is_current = (current_preset == preset.name)
-		local button_text = preset.name .. " - " .. preset.description
+		local button_text = PresetLabels.name(preset.name) .. " - " .. PresetLabels.coverDescription(preset.name)
 		if is_current then
 			button_text = "✓ " .. button_text
 		end
@@ -48,9 +50,9 @@ function SettingsDialogs.showCoverSizeMenu(plugin, on_change)
 			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Cover size set to %1 (%2%).\n\n%3\n\nChanges will apply when you next browse a catalog."),
-					preset.name,
+					PresetLabels.name(preset.name),
 					math.floor(preset.ratio * 100),
-					preset.description),
+					PresetLabels.coverDescription(preset.name)),
 				timeout = 3,
 			})
 		end)
@@ -59,9 +61,9 @@ function SettingsDialogs.showCoverSizeMenu(plugin, on_change)
 	builder:addSeparator()
 
 	-- Add custom option
-	local custom_button_text = "Custom"
+	local custom_button_text = _("Custom")
 	if current_preset == "Custom" then
-		custom_button_text = "✓ " .. custom_button_text .. " (" .. math.floor(current_ratio * 100) .. "%)"
+		custom_button_text = "✓ " .. T(_("Custom (%1%)"), math.floor(current_ratio * 100))
 	end
 
 	builder:addButton(custom_button_text, function()
@@ -207,7 +209,8 @@ function SettingsDialogs.showGridLayoutMenu(plugin, on_change)
 	-- Add preset buttons
 	for i, preset in ipairs(presets) do
 		local is_current = (current_preset == preset.name and current_columns == preset.columns)
-		local button_text = preset.name .. " (" .. preset.columns .. " " .. _("cols") .. ")"
+		local button_text = T(N_("%1 (%2 column)", "%1 (%2 columns)", preset.columns),
+			PresetLabels.name(preset.name), preset.columns)
 		if is_current then
 			button_text = "✓ " .. button_text
 		end
@@ -221,7 +224,7 @@ function SettingsDialogs.showGridLayoutMenu(plugin, on_change)
 			changed(on_change)
 			UIManager:show(InfoMessage:new {
 				text = T(_("Grid layout set to %1\n\n%2\n\nChanges will apply when you next browse a catalog in grid view."),
-					preset.name, preset.desc),
+					PresetLabels.name(preset.name), preset.desc),
 				timeout = 2.5,
 			})
 		end)
@@ -233,7 +236,7 @@ function SettingsDialogs.showGridLayoutMenu(plugin, on_change)
 	local custom_text = _("Custom")
 	local is_custom = (current_preset ~= "Compact" and current_preset ~= "Balanced" and current_preset ~= "Spacious")
 	if is_custom then
-		custom_text = "✓ " .. custom_text .. " (" .. current_columns .. " " .. _("cols") .. ")"
+		custom_text = "✓ " .. T(N_("Custom (%1 column)", "Custom (%1 columns)", current_columns), current_columns)
 	end
 
 	builder:addButton(custom_text, function()
@@ -256,13 +259,13 @@ function SettingsDialogs.showGridColumnsMenu(plugin, on_change)
 
 	for cols = 2, 4 do
 		local is_current = (current_columns == cols)
-		local button_text = tostring(cols)
+		local button_text
 		if cols == 2 then
-			button_text = button_text .. " " .. _("columns (wider)")
+			button_text = _("2 columns (wider)")
 		elseif cols == 3 then
-			button_text = button_text .. " " .. _("columns (balanced)")
+			button_text = _("3 columns (balanced)")
 		else
-			button_text = button_text .. " " .. _("columns (compact)")
+			button_text = _("4 columns (compact)")
 		end
 
 		if is_current then

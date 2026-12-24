@@ -411,6 +411,25 @@ function CatalogUtils.getBookMetadata(item)
 	return next(metadata) and metadata or nil
 end
 
+--- Whether a link is the Kobo variant of an EPUB. Calibre-Web lists it next to the plain EPUB under /kepub/, with
+-- the same MIME type and no title, so only its address tells the two apart
+-- @param acquisition table Acquisition link with href and type
+function CatalogUtils.isKepub(acquisition)
+	if type(acquisition) ~= "table" or acquisition.type ~= "application/epub+zip" or type(acquisition.href) ~= "string" then
+		return false
+	end
+	local path = acquisition.href:lower():match("^[^?#]*")
+	return path:match("/kepub/?$") ~= nil or path:match("%.kepub%.epub$") ~= nil
+end
+
+--- What to call the format of a link that has no title of its own
+-- @param acquisition table Acquisition link
+-- @param filetype string File extension KOReader opens it with
+-- @return string KEPUB for a Kobo EPUB, else the extension in capitals
+function CatalogUtils.formatName(acquisition, filetype)
+	return CatalogUtils.isKepub(acquisition) and "KEPUB" or string.upper(filetype)
+end
+
 --- Whether an item of a feed is a book, with links to get it, rather than a link to another feed
 function CatalogUtils.isBook(item)
 	return type(item) == "table" and type(item.acquisitions) == "table" and #item.acquisitions > 0

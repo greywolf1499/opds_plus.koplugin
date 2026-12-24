@@ -1330,11 +1330,11 @@ describe("CatalogManager", function()
 			assert.equals("Backup", CatalogManager.duplicateCatalog(original(), "Backup").title)
 		end)
 
-		it("builds the default title with the translation of \"Copy of \"", function()
+		it("builds the default title with the translation of \"Copy of %1\"", function()
 			helper.reset()
 			local translating = helper.load("core.catalog_manager", {
 				gettext = function(text)
-					return text == "Copy of " and "Kopie van " or text
+					return text == "Copy of %1" and "Kopie van %1" or text
 				end,
 			})
 

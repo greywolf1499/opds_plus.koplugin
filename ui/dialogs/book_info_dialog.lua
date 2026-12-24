@@ -30,6 +30,7 @@ local logger = require("logger")
 local url = require("socket.url")
 local util = require("util")
 local _ = require("gettext")
+local N_ = _.ngettext
 local Screen = Device.screen
 local T = require("ffi/util").template
 
@@ -50,13 +51,13 @@ local function formatAvailableFormats(acquisitions, DownloadManager)
 	for i, acquisition in ipairs(acquisitions) do
 		if acquisition.count then
 			-- PSE streaming
-			table.insert(formats, _("Stream") .. " (" .. acquisition.count .. " " .. _("pages") .. ")")
+			table.insert(formats, T(N_("Stream (%1 page)", "Stream (%1 pages)", acquisition.count), acquisition.count))
 		elseif acquisition.type == "borrow" then
 			table.insert(formats, _("Borrow"))
 		else
 			local filetype = DownloadManager.getFiletype(acquisition)
 			if filetype then
-				table.insert(formats, string.upper(filetype))
+				table.insert(formats, CatalogUtils.formatName(acquisition, filetype))
 			end
 		end
 	end
@@ -109,7 +110,7 @@ local function showFormatSelectionDialog(browser, item, downloadable, add_to_que
 	local buttons = {}
 
 	for _, dl in ipairs(downloadable) do
-		local text = url.unescape(dl.acquisition.title or string.upper(dl.filetype))
+		local text = url.unescape(dl.acquisition.title or CatalogUtils.formatName(dl.acquisition, dl.filetype))
 		table.insert(buttons, {
 			{
 				text = text,
@@ -476,7 +477,7 @@ function BookInfoDialog.build(browser, item)
 			table.insert(buttons_table, stream_row)
 			table.insert(buttons_table, {
 				{
-					text = Constants.ICONS.STREAM_RESUME .. " " .. _("Resume") .. " (" .. pse_acquisition.last_read .. ")",
+					text = Constants.ICONS.STREAM_RESUME .. " " .. T(_("Resume (%1)"), pse_acquisition.last_read),
 					callback = function()
 						UIManager:close(browser.book_info_dialog)
 						OPDSPSE:openBook(browser, item, pse_acquisition, false, true)
@@ -496,7 +497,7 @@ function BookInfoDialog.build(browser, item)
 		if #downloadable == 1 then
 			local dl = downloadable[1]
 			table.insert(action_row, {
-				text = Constants.ICONS.DOWNLOAD .. " " .. _("Download") .. " (" .. string.upper(dl.filetype) .. ")",
+				text = Constants.ICONS.DOWNLOAD .. " " .. T(_("Download (%1)"), CatalogUtils.formatName(dl.acquisition, dl.filetype)),
 				callback = function()
 					-- Capture filename BEFORE closing dialog
 					local filename = browser._custom_filename
