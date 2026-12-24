@@ -757,4 +757,38 @@ describe("CatalogUtils", function()
 			assert.equals(64, #CatalogUtils.itemsSignature({ { text = "x", content = { type = "xhtml" } } }))
 		end)
 	end)
+
+	describe("isKepub / formatName", function()
+		local function link(href, mime)
+			return { href = href, type = mime or "application/epub+zip" }
+		end
+
+		it("recognises the Kobo variant by its address", function()
+			assert.is_true(CatalogUtils.isKepub(link("https://lib.example/opds/download/7/kepub/")))
+			assert.is_true(CatalogUtils.isKepub(link("https://lib.example/opds/download/7/kepub")))
+			assert.is_true(CatalogUtils.isKepub(link("https://lib.example/files/Dune.kepub.epub")))
+			assert.is_true(CatalogUtils.isKepub(link("https://lib.example/DOWNLOAD/7/KEPUB/?token=1#top")))
+		end)
+
+		it("leaves other EPUB links and other types alone", function()
+			assert.is_false(CatalogUtils.isKepub(link("https://lib.example/opds/download/7/epub/")))
+			assert.is_false(CatalogUtils.isKepub(link("https://lib.example/files/Dune.epub")))
+			-- The word in a query string or in the middle of a path is not the variant
+			assert.is_false(CatalogUtils.isKepub(link("https://lib.example/dl/7/epub/?variant=kepub")))
+			assert.is_false(CatalogUtils.isKepub(link("https://lib.example/kepub/7/epub")))
+			assert.is_false(CatalogUtils.isKepub(link("https://lib.example/dl/7/kepub/", "application/pdf")))
+		end)
+
+		it("copes with links that have no address or are not links", function()
+			assert.is_false(CatalogUtils.isKepub({ type = "application/epub+zip" }))
+			assert.is_false(CatalogUtils.isKepub({ type = "borrow" }))
+			assert.is_false(CatalogUtils.isKepub(nil))
+		end)
+
+		it("names the format of a link: KEPUB for the Kobo variant, else the extension in capitals", function()
+			assert.equals("KEPUB", CatalogUtils.formatName(link("https://lib.example/dl/7/kepub/"), "epub"))
+			assert.equals("EPUB", CatalogUtils.formatName(link("https://lib.example/dl/7/epub/"), "epub"))
+			assert.equals("PDF", CatalogUtils.formatName(link("https://lib.example/dl/7.pdf", "application/pdf"), "pdf"))
+		end)
+	end)
 end)

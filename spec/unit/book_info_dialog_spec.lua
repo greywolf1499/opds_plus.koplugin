@@ -24,6 +24,8 @@ describe("BookInfoDialog", function()
 
 	before_each(function()
 		helper.reset()
+		-- The real label helper, so the dialog is tested with the logic it uses
+		local RealCatalogUtils = require("utils.catalog_utils")
 		ui = ui_stub.new()
 		tables, found, opened = {}, {}, {}
 		local stubs = {
@@ -82,6 +84,7 @@ describe("BookInfoDialog", function()
 				getBookMetadata = function()
 					return {}
 				end,
+				formatName = RealCatalogUtils.formatName,
 			},
 			["core.download_manager"] = {
 				getFiletype = function(acquisition)
@@ -169,6 +172,23 @@ describe("BookInfoDialog", function()
 				assert.is_nil(text:match("^Open"))
 			end
 		end
+	end)
+
+	it("calls the Kobo variant of an EPUB KEPUB, and a plain EPUB EPUB", function()
+		local function downloadLabel(href)
+			local item = book({ acquisitions = { { href = href, type = "application/epub+zip" } } })
+			BookInfoDialog.build(browser(), item)
+			for _, row in ipairs(rows()) do
+				for _, text in ipairs(labels(row)) do
+					if text:find("Download (", 1, true) then
+						return text
+					end
+				end
+			end
+		end
+
+		assert.is_truthy(downloadLabel("https://library.example.org/download/7/kepub/"):find("(KEPUB)", 1, true))
+		assert.is_truthy(downloadLabel("https://library.example.org/download/7/epub/"):find("(EPUB)", 1, true))
 	end)
 
 	it("offers to resume a stream where it was left", function()

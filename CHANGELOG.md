@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+### Changed
+
+- **KEPUB downloads**: Calibre-Web lists a Kobo EPUB (KEPUB) next to the plain EPUB, with the same type and no title, so both showed as **EPUB**. The book's details and the download choices now call the Kobo one **KEPUB**; it is still saved and opened as an EPUB. Thanks to @xma.
+
 ### Fixed
 
 - **Titles in Grid View**: Titles and authors use the whole width of their cell instead of the width of the cover, so they are no longer cut off when the covers are narrow, such as in landscape. A long title gets its second line on high-density screens, where only one was drawn.
