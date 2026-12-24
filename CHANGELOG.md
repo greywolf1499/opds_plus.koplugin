@@ -6,8 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **French translation**: with KOReader set to French, OPDS Plus is shown in French (the translation covers every text of the plugin). The translations are in `l10n/`, one folder per language, and other languages are welcome: see [Translating](https://github.com/greywolf1499/opds_plus.koplugin/wiki/Translating). Thanks to @xma.
+
 ### Changed
 
+- **Ready for translations**: texts that were built from pieces, such as "Copy of …", "Invalid URL: …", "Stream (… pages)", "Resume (…)" and "Download (…)", are now whole texts with a place for the value, and the names of the cover size and grid layout presets, the built-in fonts and "Unknown Author" can be translated. Nothing changes in English.
 - **Documentation**: the README is now a short overview; the full guide, the settings reference, the screenshots and the known limitations live in the wiki.
 
 ## [1.7.1] - 2026-12-25

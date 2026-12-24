@@ -8,6 +8,7 @@ local Constants = require("models.constants")
 local FolderTemplateDialog = require("ui.dialogs.folder_template_dialog")
 local PinDialog = require("ui.dialogs.pin_dialog")
 local PinManager = require("core.pin_manager")
+local PresetLabels = require("utils.preset_labels")
 local UpdateDialog = require("ui.dialogs.update_dialog")
 local Version = require("opds_plus_version")
 
@@ -319,7 +320,7 @@ local function listViewItem(plugin)
 					if preset == "Custom" then
 						return T(_("Cover size: Custom (%1%)"), math.floor(plugin:getCoverHeightRatio() * 100 + 0.5))
 					end
-					return T(_("Cover size: %1"), preset)
+					return T(_("Cover size: %1"), PresetLabels.name(preset))
 				end,
 			}, function(on_change)
 				plugin:showCoverSizeMenu(on_change)
@@ -339,9 +340,10 @@ local function gridViewItem(plugin)
 		sub_item_table = {
 			dialogItem({
 				text_func = function()
-					return T(_("Layout: %1 (%2 columns)"),
-						plugin.settings.grid_size_preset or Constants.DEFAULT_GRID_SETTINGS.size_preset,
-						plugin.settings.grid_columns or Constants.DEFAULT_GRID_SETTINGS.columns)
+					local columns = plugin.settings.grid_columns or Constants.DEFAULT_GRID_SETTINGS.columns
+					return T(N_("Layout: %1 (%2 column)", "Layout: %1 (%2 columns)", columns),
+						PresetLabels.name(plugin.settings.grid_size_preset or Constants.DEFAULT_GRID_SETTINGS.size_preset),
+						columns)
 				end,
 			}, function(on_change)
 				plugin:showGridLayoutMenu(on_change)

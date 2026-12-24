@@ -1,0 +1,4 @@
+# Translation catalogues are text that must not change line endings on any platform
+*.po text eol=lf
+*.pot text eol=lf
+*.mo binary

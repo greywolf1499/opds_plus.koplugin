@@ -1,7 +1,12 @@
 """Tests for scripts/build_release.py: python3 -m unittest discover -s scripts"""
 
+import os
+import tempfile
 import unittest
+import zipfile
+from pathlib import Path
 
+import build_release
 from build_release import BuildError, check_tag, release_notes
 
 CHANGELOG = """# Changelog
@@ -59,6 +64,59 @@ class CheckTagTest(unittest.TestCase):
     def test_tag_must_match_version(self):
         with self.assertRaisesRegex(BuildError, "does not match VERSION"):
             check_tag("v1.4.0", "1.5.0", CHANGELOG)
+
+
+class ArchiveTest(unittest.TestCase):
+    """What goes into the zip besides the files git tracks: the compiled translations."""
+
+    MO = "l10n/fr/LC_MESSAGES/koreader.mo"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="opds_plus_test_")
+        self.root = Path(self.tmp.name)
+        self.saved = build_release.ROOT
+        build_release.ROOT = self.root
+        for name in build_release.REQUIRED:
+            (self.root / name).write_text("return {}\n", encoding="utf-8")
+        self.files = sorted(build_release.REQUIRED)
+        self.archive = self.root / "plugin.zip"
+        os.environ["SOURCE_DATE_EPOCH"] = "1700000000"
+
+    def tearDown(self):
+        build_release.ROOT = self.saved
+        os.environ.pop("SOURCE_DATE_EPOCH", None)
+        self.tmp.cleanup()
+
+    def test_holds_the_compiled_catalogue_with_the_folders_to_it(self):
+        build_release.write_archive(self.archive, self.files, {self.MO: b"mo bytes"})
+        build_release.verify_archive(self.archive, self.files, {self.MO: b"mo bytes"})
+        with zipfile.ZipFile(self.archive) as archive:
+            names = archive.namelist()
+            self.assertEqual(archive.read("opds_plus.koplugin/" + self.MO), b"mo bytes")
+        self.assertIn("opds_plus.koplugin/l10n/fr/LC_MESSAGES/", names)
+
+    def test_holds_no_source_catalogue_or_template(self):
+        (self.root / "l10n").mkdir()
+        (self.root / "l10n/opds_plus.pot").write_text("", encoding="utf-8")
+        build_release.write_archive(self.archive, self.files, {self.MO: b"x"})
+        with zipfile.ZipFile(self.archive) as archive:
+            self.assertEqual([name for name in archive.namelist() if name.endswith((".po", ".pot"))], [])
+
+    def test_is_the_same_bytes_every_time(self):
+        build_release.write_archive(self.archive, self.files, {self.MO: b"mo"})
+        first = self.archive.read_bytes()
+        build_release.write_archive(self.archive, self.files, {self.MO: b"mo"})
+        self.assertEqual(first, self.archive.read_bytes())
+
+    def test_verification_notices_a_catalogue_that_is_not_the_one_compiled(self):
+        build_release.write_archive(self.archive, self.files, {self.MO: b"one"})
+        with self.assertRaisesRegex(BuildError, "differs from what was compiled"):
+            build_release.verify_archive(self.archive, self.files, {self.MO: b"two"})
+
+    def test_verification_notices_a_catalogue_that_is_missing(self):
+        build_release.write_archive(self.archive, self.files)
+        with self.assertRaisesRegex(BuildError, "exactly the allow-listed files"):
+            build_release.verify_archive(self.archive, self.files, {self.MO: b"x"})
 
 
 if __name__ == "__main__":

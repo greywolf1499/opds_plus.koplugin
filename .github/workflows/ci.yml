@@ -56,6 +56,49 @@ jobs:
       - name: Run the specs
         run: scripts/test.sh
 
+  l10n:
+    name: Translations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install GNU gettext
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends gettext
+
+      # The catalogues are read by KOReader, which fails on some mistakes and shows others to users
+      - name: Check the catalogues
+        run: python3 scripts/l10n.py check --no-extract
+
+      # A pull request does not have to refresh the template (a contributor changing a string needs no gettext);
+      # the maintainer does it with the translations, before a release, which must have a current one
+      - name: Check that the template is current
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if ! python3 scripts/l10n.py check; then
+            message="l10n/opds_plus.pot is behind the source: run scripts/l10n.py extract, then update"
+            if [ -n "$RELEASE_TAG" ]; then
+              echo "::error title=Translation template::$message"
+              exit 1
+            fi
+            echo "::warning title=Translation template::$message"
+          fi
+
+      - name: Summarise the translations
+        if: always()
+        run: |
+          {
+            echo "### Translations"
+            echo
+            python3 scripts/l10n.py stats --markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
   package:
     name: Package
     runs-on: ubuntu-latest

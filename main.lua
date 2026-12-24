@@ -1,3 +1,6 @@
+-- Before any other module of the plugin: some read translated text as they load
+require("core.i18n").load()
+
 local BD = require("ui/bidi")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
@@ -107,8 +110,8 @@ function OPDS:getAvailableFonts()
     local fonts = {}
 
     -- Add KOReader's built-in UI fonts first
-    table.insert(fonts, { name = "Default UI (Noto Sans)", value = "smallinfofont" })
-    table.insert(fonts, { name = "Alternative UI", value = "infofont" })
+    table.insert(fonts, { name = _("Default UI (Noto Sans)"), value = "smallinfofont" })
+    table.insert(fonts, { name = _("Alternative UI"), value = "infofont" })
 
     -- Scan font directories for available fonts
     local font_dirs = {

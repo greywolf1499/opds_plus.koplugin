@@ -7254,7 +7254,58 @@ local function federated_steps()
     }
 end
 
+-- Translations (HARNESS_LANGUAGE=fr): KOReader starts in French, and the plugin is translated by the catalogue in
+-- l10n/fr, which scripts/l10n.py compiled for this run (run.sh does it when HARNESS_LANGUAGE is set).
+local function translations_steps()
+    local c = checker("translations")
+    return {
+        function()
+            current = "translations"
+            local GetText = require("gettext")
+            c.check("koreader_language", GetText.current_lang == "fr", GetText.current_lang)
+            c.check("koreader_own_text", GetText("Cancel") == "Annuler", GetText("Cancel"))
+
+            -- The main.lua and _meta.lua of the plugin were read when KOReader loaded it, and _meta is read by
+            -- the plugin list: the description there is translated, so the catalogue was loaded first
+            local PluginLoader = require("pluginloader")
+            local enabled = PluginLoader:loadPlugins()
+            local description
+            for _, loaded in ipairs(enabled) do
+                if loaded.path == plugin().path then description = loaded.description end
+            end
+            c.check("plugin_description", description and description:find("^Navigateur de catalogues OPDS") ~= nil, description)
+
+            local menu = {}
+            plugin():addToMainMenu(menu)
+            c.check("menu_title", menu.opdsplus and menu.opdsplus.text == "Catalogue OPDS Plus", menu.opdsplus and menu.opdsplus.text)
+
+            local function find_text(items, prefix, depth)
+                for _, item in ipairs(items) do
+                    local text = item.text or (item.text_func and item.text_func())
+                    if text and text:find(prefix, 1, true) == 1 then return text end
+                    local sub = item.sub_item_table or (item.sub_item_table_func and item.sub_item_table_func())
+                    if sub and depth > 0 then
+                        local found = find_text(sub, prefix, depth - 1)
+                        if found then return found end
+                    end
+                end
+            end
+            local sized = find_text(menu.opdsplus.sub_item_table, "Taille des couvertures : ", 3)
+            c.check("settings_text", sized ~= nil, sized)
+
+            local T = require("ffi/util").template
+            c.check("placeholder", T(GetText("Copy of %1"), "Catalogue") == "Copie de Catalogue")
+            local function stream(n)
+                return T(GetText.ngettext("Stream (%1 page)", "Stream (%1 pages)", n), n)
+            end
+            c.check("plural_rule", stream(1) == "Lire en flux (1 page)" and stream(2) == "Lire en flux (2 pages)", stream(1) .. " / " .. stream(2))
+            c.finish()
+        end,
+    }
+end
+
 local EXTRA = {
+    { name = "translations", steps = translations_steps, explicit = true },
     { name = "shots", steps = shots_steps, explicit = true },
     { name = "opds2", steps = opds2_steps },
     { name = "condget", steps = condget_steps },

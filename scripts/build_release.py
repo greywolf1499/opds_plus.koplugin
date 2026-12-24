@@ -5,6 +5,10 @@ Only the paths in SHIPPED are packaged, and only the files git tracks or would a
 ignored files never ship. A Lua file in a directory that is neither shipped nor listed in NON_RUNTIME fails
 the build: a new runtime directory missing from the list would otherwise give a plugin that cannot load.
 
+The translations are the exception: git tracks the .po catalogues and the template (l10n/), and the archive
+holds only the koreader.mo that scripts/l10n.py compiles from each, after checking them. A catalogue that is
+not sound fails the build.
+
 The archive is deterministic: sorted entries, fixed permissions, and the time of the commit (or
 SOURCE_DATE_EPOCH) on every entry, so the same commit gives the same bytes with the same zlib.
 
@@ -128,14 +132,26 @@ def archive_time():
     return time.gmtime(max(int(epoch), DOS_EPOCH))[:6]
 
 
-def write_archive(path, files):
+def compiled_catalogues():
+    """The translations the archive holds that git does not: {path in the plugin: bytes of the .mo file}."""
+    import l10n  # here and not at the top: l10n imports this module for SHIPPED
+
+    try:
+        return l10n.compiled_catalogues()
+    except l10n.L10nError as error:
+        raise BuildError(str(error)) from None
+
+
+def write_archive(path, files, generated=None):
+    generated = generated or {}
     date_time = archive_time()
     directories = {NAME}
-    for name in files:
+    for name in [*files, *generated]:
         parts = name.split("/")[:-1]
         directories.update(NAME + "/" + "/".join(parts[: index + 1]) for index in range(len(parts)))
 
-    entries = [(directory + "/", None) for directory in directories] + [(NAME + "/" + name, name) for name in files]
+    entries = [(directory + "/", None) for directory in directories]
+    entries += [(NAME + "/" + name, name) for name in [*files, *generated]]
     with zipfile.ZipFile(path, "w") as archive:
         for entry_name, source in sorted(entries):
             info = zipfile.ZipInfo(entry_name, date_time)
@@ -147,10 +163,12 @@ def write_archive(path, files):
             else:
                 info.external_attr = 0o100644 << 16
                 info.compress_type = zipfile.ZIP_DEFLATED
-                archive.writestr(info, (ROOT / source).read_bytes(), compresslevel=9)
+                data = generated[source] if source in generated else (ROOT / source).read_bytes()
+                archive.writestr(info, data, compresslevel=9)
 
 
-def verify_archive(path, files):
+def verify_archive(path, files, generated=None):
+    generated = generated or {}
     with zipfile.ZipFile(path) as archive:
         if archive.testzip() is not None:
             raise BuildError("the archive failed its integrity test")
@@ -158,7 +176,7 @@ def verify_archive(path, files):
         if any(not name.startswith(NAME + "/") for name in names):
             raise BuildError(f"the archive has entries outside {NAME}/")
         packed = sorted(name[len(NAME) + 1 :] for name in names if not name.endswith("/"))
-        if packed != files:
+        if packed != sorted([*files, *generated]):
             raise BuildError("the archive does not hold exactly the allow-listed files")
         for required in REQUIRED:
             if required not in packed:
@@ -166,6 +184,9 @@ def verify_archive(path, files):
         for name in files:
             if archive.read(NAME + "/" + name) != (ROOT / name).read_bytes():
                 raise BuildError(f"{name} in the archive differs from the working tree")
+        for name, data in generated.items():
+            if archive.read(NAME + "/" + name) != data:
+                raise BuildError(f"{name} in the archive differs from what was compiled")
 
 
 def build(tag):
@@ -177,6 +198,7 @@ def build(tag):
         notes = release_notes(changelog, version)
     check_no_unlisted_lua()
     files = collect_files()
+    generated = compiled_catalogues()
 
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
@@ -187,12 +209,13 @@ def build(tag):
         # an untagged build must not leave an older release's notes next to its archive
         notes_path.unlink(missing_ok=True)
     archive = dist / (NAME + ".zip")
-    write_archive(archive, files)
-    verify_archive(archive, files)
+    write_archive(archive, files, generated)
+    verify_archive(archive, files, generated)
 
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     (dist / (NAME + ".zip.sha256")).write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
-    print(f"Built {archive.relative_to(ROOT)}: version {version}, {len(files)} files, {archive.stat().st_size} bytes")
+    total = len(files) + len(generated)
+    print(f"Built {archive.relative_to(ROOT)}: version {version}, {total} files, {archive.stat().st_size} bytes")
     print(f"sha256 {digest}")
 
 

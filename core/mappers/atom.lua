@@ -6,7 +6,6 @@ local socket_url = require("socket.url")
 local util = require("util")
 local _ = require("gettext")
 
-local Constants = require("models.constants")
 local UrlUtils = require("utils.url_utils")
 local FileUtils = require("utils.file_utils")
 local CatalogUtils = require("utils.catalog_utils")
@@ -186,9 +185,9 @@ function AtomMapper.map(catalog, item_url, browser_context, debug_callback)
 		end
 
 		-- Parse title and author
-		local title = CatalogUtils.parseEntryTitle(entry.title, _(Constants.DEFAULT_TITLE))
+		local title = CatalogUtils.parseEntryTitle(entry.title, _("Unknown"))
 		item.text = title
-		local author = CatalogUtils.parseEntryAuthor(entry.author, _(Constants.DEFAULT_AUTHOR))
+		local author = CatalogUtils.parseEntryAuthor(entry.author, _("Unknown Author"))
 		if author then
 			item.text = title .. " - " .. author
 		end

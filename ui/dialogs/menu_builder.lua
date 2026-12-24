@@ -476,7 +476,7 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 						if not is_valid then
 							-- Show error message
 							UIManager:show(InfoMessage:new {
-								text = _("Invalid URL: ") .. validated_url_or_error,
+								text = T(_("Invalid URL: %1"), validated_url_or_error),
 								timeout = 3,
 							})
 							return -- Don't close dialog, let user fix it
