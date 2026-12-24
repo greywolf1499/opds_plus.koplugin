@@ -137,4 +137,21 @@ describe("translatable strings", function()
 		end
 		assert.equals("", failures(problems))
 	end)
+
+	-- Some modules call _() while they load (ui/search_all.lua is one), which reads the translations of that moment
+	it("are loaded before main.lua requires any other module", function()
+		local first
+		for text in readAll(helper.plugin_root .. "/main.lua"):gmatch("(.-)\r?\n") do
+			if text:match("require") and not text:match("^%s*%-%-") then
+				first = text
+				break
+			end
+		end
+		assert.equals('require("core.i18n").load()', first)
+	end)
+
+	it("do not stop _meta.lua from loading, which KOReader runs even when the plugin is disabled", function()
+		local source = readAll(helper.plugin_root .. "/_meta.lua")
+		assert.is_truthy(source:find('pcall(function()\n    require("core.i18n").load()\nend)', 1, true))
+	end)
 end)

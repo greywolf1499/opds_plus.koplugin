@@ -268,6 +268,13 @@ describe("OTA updater", function()
 			assert.is_true(OtaUpdater.restart_pending)
 		end)
 
+		it("brings the translations of the release, folders and binary files, into the plugin", function()
+			local mo = "\222\18\4\149" .. string.char(0, 1, 2, 255, 10, 13, 0)
+			serve(zipbuilder.plugin(plugin_files("1.4.0", { ["l10n/fr/LC_MESSAGES/koreader.mo"] = mo })))
+			assert.is_true(check_and_install(updater()))
+			assert.equal(mo, read(plugin_dir .. "/l10n/fr/LC_MESSAGES/koreader.mo"))
+		end)
+
 		it("does not follow the download off GitHub", function()
 			local zip = zipbuilder.plugin(plugin_files("1.4.0"))
 			http:on(OtaUpdater.LATEST_URL, { code = 200, body = release_json(zip) })

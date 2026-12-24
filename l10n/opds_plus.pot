@@ -1,8 +1,16 @@
+# OPDS Plus translation template, written by scripts/l10n.py extract. Do not edit it by hand.
 msgid ""
 msgstr ""
 "Project-Id-Version: opds_plus.koplugin\n"
+"MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#: ui/dialogs/settings_dialogs.lua
+msgid "%1 (%2 column)"
+msgid_plural "%1 (%2 columns)"
+msgstr[0] ""
+msgstr[1] ""
 
 #: config/settings_menu.lua ui/batch_download.lua ui/dialogs/menu_builder.lua
 msgid "%1 (%2)"
@@ -13,7 +21,8 @@ msgid "%1 (Offline)"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "%1 Selection\n"
+msgid ""
+"%1 Selection\n"
 "\n"
 "Choose a font"
 msgstr ""
@@ -27,20 +36,23 @@ msgid "%1 has no search."
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "%1 set to %2pt.\n"
+msgid ""
+"%1 set to %2pt.\n"
 "\n"
 "Changes will apply when you next browse a catalog."
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "%1 set to:\n"
+msgid ""
+"%1 set to:\n"
 "%2\n"
 "\n"
 "Changes will apply when you next browse a catalog."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "%1 will open when you browse catalogs.\n"
+msgid ""
+"%1 will open when you browse catalogs.\n"
 "\n"
 "Press Back to return to the list of catalogs."
 msgstr ""
@@ -55,6 +67,92 @@ msgstr ""
 
 #: ui/dialogs/menu_builder.lua
 msgid "%s in url will be replaced by your input"
+msgstr ""
+
+#: core/download_manager.lua
+msgid "1 book added to Downloads"
+msgid_plural "%1 books added to Downloads"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/download_manager.lua
+msgid "1 book could not be downloaded"
+msgid_plural "%1 books could not be downloaded"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/download_manager.lua
+msgid "1 book downloaded"
+msgid_plural "%1 books downloaded"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/batch_download.lua
+msgid "1 book has no format KOReader can open."
+msgid_plural "%1 books have no format KOReader can open."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/batch_download.lua
+msgid "1 book is on the device already."
+msgid_plural "%1 books are on the device already."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/batch_download.lua
+msgid "1 book on the device is left out."
+msgid_plural "%1 books on the device are left out."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/batch_download.lua
+msgid "1 book selected"
+msgid_plural "%1 books selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/download_manager.lua
+msgid "1 book was on the device already"
+msgid_plural "%1 books were on the device already"
+msgstr[0] ""
+msgstr[1] ""
+
+#: config/settings_menu.lua
+msgid "1 page"
+msgid_plural "%1 pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/dialogs/settings_dialogs.lua
+msgid "2 columns (wider)"
+msgstr ""
+
+#: utils/preset_labels.lua
+msgid "3 books per page"
+msgstr ""
+
+#: ui/dialogs/settings_dialogs.lua
+msgid "3 columns (balanced)"
+msgstr ""
+
+#: utils/preset_labels.lua
+msgid "4 books per page"
+msgstr ""
+
+#: ui/dialogs/settings_dialogs.lua
+msgid "4 columns (compact)"
+msgstr ""
+
+#: utils/preset_labels.lua
+msgid "6 books per page (default)"
+msgstr ""
+
+#: utils/preset_labels.lua
+msgid "8 books per page"
+msgstr ""
+
+#: ui/browser.lua
+msgid "<server filename>"
 msgstr ""
 
 #: ui/dialogs/folder_template_dialog.lua
@@ -106,13 +204,15 @@ msgid "Add to Downloads"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Adjust the font size.\n"
+msgid ""
+"Adjust the font size.\n"
 "\n"
 "Changes will apply when you next browse a catalog."
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Adjust the size of book covers as a percentage of screen height.\n"
+msgid ""
+"Adjust the size of book covers as a percentage of screen height.\n"
 "\n"
 "• Smaller values = more books per page\n"
 "• Larger values = bigger covers, fewer books per page\n"
@@ -121,7 +221,8 @@ msgid "Adjust the size of book covers as a percentage of screen height.\n"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Adjust the thickness of grid borders.\n"
+msgid ""
+"Adjust the thickness of grid borders.\n"
 "\n"
 "• Thinner borders = more subtle\n"
 "• Thicker borders = more defined\n"
@@ -141,7 +242,7 @@ msgstr ""
 msgid "Already pinned as “%1”."
 msgstr ""
 
-#: config/settings_menu.lua
+#: config/settings_menu.lua main.lua
 msgid "Alternative UI"
 msgstr ""
 
@@ -205,6 +306,11 @@ msgstr ""
 msgid "Background update checking is unavailable. Check in the foreground instead? Input will pause until checking finishes."
 msgstr ""
 
+#. translators: layout of the grid view with 3 columns, between Compact and Spacious
+#: utils/preset_labels.lua
+msgid "Balanced"
+msgstr ""
+
 #: ui/dialogs/settings_dialogs.lua
 msgid "Balanced, clear definition"
 msgstr ""
@@ -254,7 +360,8 @@ msgid "Books that are on the device will no longer be marked in catalogs."
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Border Color\n"
+msgid ""
+"Border Color\n"
 "\n"
 "Choose the color for grid borders"
 msgstr ""
@@ -276,7 +383,8 @@ msgid "Border Thickness: %1px"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Border color set to: %1\n"
+msgid ""
+"Border color set to: %1\n"
 "\n"
 "%2\n"
 "\n"
@@ -284,7 +392,8 @@ msgid "Border color set to: %1\n"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Border style set to: %1\n"
+msgid ""
+"Border style set to: %1\n"
 "\n"
 "%2\n"
 "\n"
@@ -292,7 +401,8 @@ msgid "Border style set to: %1\n"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Border thickness set to %1px.\n"
+msgid ""
+"Border thickness set to %1px.\n"
 "\n"
 "Changes will apply when you next browse a catalog in grid view."
 msgstr ""
@@ -421,8 +531,13 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+#. translators: size of the covers in the list view, the smallest of the presets
+#: utils/preset_labels.lua
+msgid "Compact"
+msgstr ""
+
 #: core/catalog_manager.lua
-msgid "Copy of "
+msgid "Copy of %1"
 msgstr ""
 
 #: services/stream_provider.lua
@@ -430,7 +545,8 @@ msgid "Could not communicate with the server's reading-progress API."
 msgstr ""
 
 #: core/download_manager.lua
-msgid "Could not create folder:\n"
+msgid ""
+"Could not create folder:\n"
 "%1\n"
 "%2"
 msgstr ""
@@ -448,7 +564,8 @@ msgid "Could not reach GitHub. Check the connection and try again."
 msgstr ""
 
 #: core/download_manager.lua
-msgid "Could not save file to:\n"
+msgid ""
+"Could not save file to:\n"
 "%1\n"
 "%2"
 msgstr ""
@@ -470,7 +587,8 @@ msgid "Cover Cache TTL"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Cover Size Settings\n"
+msgid ""
+"Cover Size Settings\n"
 "\n"
 "Select a preset or choose custom size"
 msgstr ""
@@ -488,13 +606,15 @@ msgid "Cover cache cleared."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Cover cache disabled.\n"
+msgid ""
+"Cover cache disabled.\n"
 "\n"
 "Covers will be fetched from the server each time."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Cover cache enabled.\n"
+msgid ""
+"Cover cache enabled.\n"
 "\n"
 "Previously downloaded covers can be reused."
 msgstr ""
@@ -504,7 +624,8 @@ msgid "Cover cache size set to %1 MB."
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Cover size set to %1 (%2%).\n"
+msgid ""
+"Cover size set to %1 (%2%).\n"
 "\n"
 "%3\n"
 "\n"
@@ -512,7 +633,8 @@ msgid "Cover size set to %1 (%2%).\n"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Cover size set to Custom (%1%).\n"
+msgid ""
+"Cover size set to Custom (%1%).\n"
 "\n"
 "Changes will apply when you next browse a catalog."
 msgstr ""
@@ -529,8 +651,18 @@ msgstr ""
 msgid "Covers"
 msgstr ""
 
-#: ui/dialogs/settings_dialogs.lua
+#: ui/dialogs/settings_dialogs.lua utils/preset_labels.lua
 msgid "Custom"
+msgstr ""
+
+#: ui/dialogs/settings_dialogs.lua
+msgid "Custom (%1 column)"
+msgid_plural "Custom (%1 columns)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/dialogs/settings_dialogs.lua
+msgid "Custom (%1%)"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
@@ -538,7 +670,8 @@ msgid "Custom Cover Size"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Custom Grid Columns\n"
+msgid ""
+"Custom Grid Columns\n"
 "\n"
 "Manually choose column count"
 msgstr ""
@@ -572,19 +705,25 @@ msgid "Debug mode"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Debug mode disabled.\n"
+msgid ""
+"Debug mode disabled.\n"
 "\n"
 "Normal logging restored."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Debug mode enabled.\n"
+msgid ""
+"Debug mode enabled.\n"
 "\n"
 "Detailed logging is now active."
 msgstr ""
 
 #: config/settings_menu.lua
 msgid "Default UI"
+msgstr ""
+
+#: main.lua
+msgid "Default UI (Noto Sans)"
 msgstr ""
 
 #: config/settings_menu.lua
@@ -636,13 +775,15 @@ msgid "Developer"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Display mode set to Grid View.\n"
+msgid ""
+"Display mode set to Grid View.\n"
 "\n"
 "Changes will apply when you next browse a catalog."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Display mode set to List View.\n"
+msgid ""
+"Display mode set to List View.\n"
 "\n"
 "Changes will apply when you next browse a catalog."
 msgstr ""
@@ -659,12 +800,27 @@ msgstr ""
 msgid "Do nothing"
 msgstr ""
 
-#: ui/batch_download.lua ui/dialogs/book_info_dialog.lua ui/dialogs/download_builder.lua
+#: ui/batch_download.lua ui/dialogs/download_builder.lua
 msgid "Download"
 msgstr ""
 
 #: ui/dialogs/book_info_dialog.lua
-msgid "Download Options\n"
+msgid "Download (%1)"
+msgstr ""
+
+#: ui/batch_download.lua
+msgid ""
+"Download 1 book to:\n"
+"%2"
+msgid_plural ""
+"Download %1 books to:\n"
+"%2"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/dialogs/book_info_dialog.lua
+msgid ""
+"Download Options\n"
 "\n"
 "Folder: %1\n"
 "\n"
@@ -676,7 +832,8 @@ msgid "Download all"
 msgstr ""
 
 #: ui/dialogs/download_builder.lua
-msgid "Download all books?\n"
+msgid ""
+"Download all books?\n"
 "Existing files will be overwritten."
 msgstr ""
 
@@ -693,7 +850,8 @@ msgid "Download copies"
 msgstr ""
 
 #: ui/browser.lua
-msgid "Download folder:\n"
+msgid ""
+"Download folder:\n"
 "%1\n"
 "\n"
 "Download filename:\n"
@@ -719,7 +877,8 @@ msgid "Download subfolders: default"
 msgstr ""
 
 #: core/download_manager.lua
-msgid "Downloading book %1 of %2… (tap to cancel)\n"
+msgid ""
+"Downloading book %1 of %2… (tap to cancel)\n"
 "\n"
 "%3"
 msgstr ""
@@ -749,12 +908,14 @@ msgid "Download…"
 msgstr ""
 
 #: ui/dialogs/folder_template_dialog.lua
-msgid "Dune by Frank Herbert goes to:\n"
+msgid ""
+"Dune by Frank Herbert goes to:\n"
 "%1"
 msgstr ""
 
 #: ui/dialogs/folder_template_dialog.lua
-msgid "Dune by Frank Herbert, book 1 of Dune Chronicles, goes to:\n"
+msgid ""
+"Dune by Frank Herbert, book 1 of Dune Chronicles, goes to:\n"
 "%1\n"
 "\n"
 "Frankenstein by Mary Shelley, in no series, goes to:\n"
@@ -782,7 +943,8 @@ msgid "Enable cover cache"
 msgstr ""
 
 #: ui/dialogs/menu_builder.lua
-msgid "Enable two-way reading progress for supported Kavita and Komga page streams?\n"
+msgid ""
+"Enable two-way reading progress for supported Kavita and Komga page streams?\n"
 "\n"
 "Changes to painted pages are sent to the server. Rewinding can reset progress; Kavita's first page can mark a chapter unread. Sending the final page marks a book complete. Conflicts ask which position to use.\n"
 "\n"
@@ -805,6 +967,10 @@ msgstr ""
 msgid "Exit selection"
 msgstr ""
 
+#: utils/preset_labels.lua
+msgid "Extra Large"
+msgstr ""
+
 #: ui/utils.lua
 msgid "Failed"
 msgstr ""
@@ -814,7 +980,8 @@ msgid "Failed to authenticate. Please check your username and password."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Fast thumbnail cover source enabled.\n"
+msgid ""
+"Fast thumbnail cover source enabled.\n"
 "\n"
 "Changes apply on next catalog browse."
 msgstr ""
@@ -828,7 +995,8 @@ msgid "File"
 msgstr ""
 
 #: main.lua
-msgid "File saved to:\n"
+msgid ""
+"File saved to:\n"
 "%1\n"
 "Would you like to read the downloaded book now?"
 msgstr ""
@@ -890,13 +1058,15 @@ msgid "Grid"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Grid Border Settings\n"
+msgid ""
+"Grid Border Settings\n"
 "\n"
 "Customize the appearance of grid borders"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Grid Layout Presets\n"
+msgid ""
+"Grid Layout Presets\n"
 "\n"
 "Choose how books are displayed in grid view"
 msgstr ""
@@ -906,13 +1076,15 @@ msgid "Grid View"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Grid columns set to %1 (Custom).\n"
+msgid ""
+"Grid columns set to %1 (Custom).\n"
 "\n"
 "Changes will apply when you next browse a catalog in grid mode."
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Grid layout set to %1\n"
+msgid ""
+"Grid layout set to %1\n"
 "\n"
 "%2\n"
 "\n"
@@ -944,10 +1116,17 @@ msgid "High contrast, bold borders"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "High-quality cover source enabled.\n"
+msgid ""
+"High-quality cover source enabled.\n"
 "\n"
 "Changes apply on next catalog browse."
 msgstr ""
+
+#: ui/batch_download.lua
+msgid "Include the book on the device"
+msgid_plural "Include the %1 books on the device"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/dialogs/settings_dialogs.lua
 msgid "Individual Tiles"
@@ -974,7 +1153,8 @@ msgid "Information text is now regular weight."
 msgstr ""
 
 #: core/download_manager.lua core/feed_fetcher.lua
-msgid "Insecure HTTPS → HTTP downgrade attempted by redirect from:\n"
+msgid ""
+"Insecure HTTPS → HTTP downgrade attempted by redirect from:\n"
 "\n"
 "'%1'\n"
 "\n"
@@ -998,7 +1178,7 @@ msgid "Invalid URL format"
 msgstr ""
 
 #: ui/dialogs/menu_builder.lua
-msgid "Invalid URL: "
+msgid "Invalid URL: %1"
 msgstr ""
 
 #: services/stream_provider.lua
@@ -1018,7 +1198,8 @@ msgid "Invalid port"
 msgstr ""
 
 #: core/download_manager.lua
-msgid "Invalid protocol:\n"
+msgid ""
+"Invalid protocol:\n"
 "%1"
 msgstr ""
 
@@ -1046,6 +1227,10 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
+#: utils/preset_labels.lua
+msgid "Large"
+msgstr ""
+
 #: ui/dialogs/update_dialog.lua
 msgid "Last checked: %1"
 msgstr ""
@@ -1059,8 +1244,10 @@ msgid "Later"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Layout: %1 (%2 columns)"
-msgstr ""
+msgid "Layout: %1 (%2 column)"
+msgid_plural "Layout: %1 (%2 columns)"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/dialogs/folder_template_dialog.lua
 msgid "Library"
@@ -1167,7 +1354,8 @@ msgid "Neighboring cover prefetch disabled."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Neighboring cover prefetch enabled.\n"
+msgid ""
+"Neighboring cover prefetch enabled.\n"
 "\n"
 "While idle in a cover view, cache covers for one neighboring page. Requires Cover Cache and Parallel Cover Downloads."
 msgstr ""
@@ -1181,7 +1369,8 @@ msgid "No Cover"
 msgstr ""
 
 #: core/sync_manager.lua
-msgid "No catalogs are set to sync.\n"
+msgid ""
+"No catalogs are set to sync.\n"
 "\n"
 "Long-press a catalog, tap Edit and tick “Sync catalog”."
 msgstr ""
@@ -1223,13 +1412,15 @@ msgid "None available"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Now using separate fonts for title and details.\n"
+msgid ""
+"Now using separate fonts for title and details.\n"
 "\n"
 "Changes apply on next catalog browse."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Now using the same font for title and details.\n"
+msgid ""
+"Now using the same font for title and details.\n"
 "\n"
 "Changes apply on next catalog browse."
 msgstr ""
@@ -1267,7 +1458,8 @@ msgid "OPDS Plus Catalog"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "OPDS Plus Plugin\n"
+msgid ""
+"OPDS Plus Plugin\n"
 "Version: %1\n"
 "\n"
 "An enhanced OPDS catalog browser with cover display support.\n"
@@ -1298,6 +1490,10 @@ msgstr ""
 
 #: main.lua
 msgid "OPDS Plus: Sync all catalogs"
+msgstr ""
+
+#: _meta.lua
+msgid "OPDS catalog browser with book cover display support. Browse and download books from online catalogs with visual cover previews in list or grid view."
 msgstr ""
 
 #: config/settings_menu.lua
@@ -1369,13 +1565,15 @@ msgid "Parallel cover downloads"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Parallel cover downloads disabled.\n"
+msgid ""
+"Parallel cover downloads disabled.\n"
 "\n"
 "Covers are downloaded one at a time."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Parallel cover downloads enabled.\n"
+msgid ""
+"Parallel cover downloads enabled.\n"
 "\n"
 "Several covers are downloaded at once."
 msgstr ""
@@ -1405,7 +1603,8 @@ msgid "Pinned to the catalog list."
 msgstr ""
 
 #: core/sync_manager.lua
-msgid "Please choose a folder for sync downloads first.\n"
+msgid ""
+"Please choose a folder for sync downloads first.\n"
 "\n"
 "Open the menu at the top left of the list of catalogs and tap \"Set sync folder\"."
 msgstr ""
@@ -1451,12 +1650,17 @@ msgid "Read now"
 msgstr ""
 
 #: core/stream_sync.lua
-msgid "Reading progress differs.\n"
+msgid ""
+"Reading progress differs.\n"
 "\n"
 "Device: page %1 (%2)\n"
 "Server: page %3 (%4)\n"
 "\n"
 "Choose a position. Rewinds are allowed; the highest page is not chosen automatically."
+msgstr ""
+
+#: utils/preset_labels.lua
+msgid "Regular"
 msgstr ""
 
 #: ui/dialogs/download_builder.lua
@@ -1484,11 +1688,11 @@ msgid "Reset"
 msgstr ""
 
 #: ui/dialogs/book_info_dialog.lua
-msgid "Resume"
+msgid "Resume (%1)"
 msgstr ""
 
 #: ui/dialogs/download_builder.lua
-msgid "Resume stream from page"
+msgid "Resume stream from page %1"
 msgstr ""
 
 #: ui/dialogs/update_dialog.lua
@@ -1500,7 +1704,8 @@ msgid "Roll back to previous version"
 msgstr ""
 
 #: ui/dialogs/update_dialog.lua
-msgid "Roll back to the previous version of OPDS Plus?\n"
+msgid ""
+"Roll back to the previous version of OPDS Plus?\n"
 "\n"
 "The current version is kept as the backup, so you can switch back."
 msgstr ""
@@ -1549,6 +1754,12 @@ msgstr ""
 msgid "Search: %1"
 msgstr ""
 
+#: ui/search_all.lua
+msgid "Searches %1 catalog."
+msgid_plural "Searches %1 catalogs."
+msgstr[0] ""
+msgstr[1] ""
+
 #: services/federated_search.lua
 msgid "Searching %1/%2: %3…"
 msgstr ""
@@ -1594,7 +1805,8 @@ msgid "Set filename"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Set how long cached covers remain fresh before revalidation by refetching.\n"
+msgid ""
+"Set how long cached covers remain fresh before revalidation by refetching.\n"
 "\n"
 "Shorter TTL picks up changed covers sooner. Longer TTL reduces network requests."
 msgstr ""
@@ -1616,7 +1828,8 @@ msgid "Set the max number of books to download at a time"
 msgstr ""
 
 #: ui/dialogs/settings_dialogs.lua
-msgid "Set the maximum disk space used for cached cover images.\n"
+msgid ""
+"Set the maximum disk space used for cached cover images.\n"
 "\n"
 "Larger values improve offline reuse and reduce refetching after browsing."
 msgstr ""
@@ -1645,9 +1858,20 @@ msgstr ""
 msgid "Some queued downloads have no saved catalog origin. Their username and password will not be sent. If authentication is required, remove these entries and add them again from their catalog."
 msgstr ""
 
+#. translators: layout of the grid view with the fewest, largest covers
+#: utils/preset_labels.lua
+msgid "Spacious"
+msgstr ""
+
 #: services/kavita.lua ui/dialogs/book_info_dialog.lua
 msgid "Stream"
 msgstr ""
+
+#: ui/dialogs/book_info_dialog.lua
+msgid "Stream (%1 page)"
+msgid_plural "Stream (%1 pages)"
+msgstr[0] ""
+msgstr[1] ""
 
 #: ui/dialogs/book_info_dialog.lua ui/dialogs/download_builder.lua
 msgid "Stream from page"
@@ -1658,7 +1882,8 @@ msgid "Streaming progress synchronization is not supported for this catalog link
 msgstr ""
 
 #: ui/dialogs/folder_template_dialog.lua
-msgid "Subfolders are named after the book. Separate folder levels with /.\n"
+msgid ""
+"Subfolders are named after the book. Separate folder levels with /.\n"
 "\n"
 "Names: %1\n"
 "\n"
@@ -1696,7 +1921,8 @@ msgid "Sync catalog"
 msgstr ""
 
 #: core/sync_manager.lua
-msgid "Sync failed:\n"
+msgid ""
+"Sync failed:\n"
 "%1"
 msgstr ""
 
@@ -1719,6 +1945,12 @@ msgstr ""
 #: services/authentication.lua
 msgid "The authentication document must use HTTPS on the catalog's own server. No request was sent."
 msgstr ""
+
+#: ui/batch_download.lua
+msgid "The book has no format KOReader can open."
+msgid_plural "None of the %1 books has a format KOReader can open."
+msgstr[0] ""
+msgstr[1] ""
 
 #: core/feed_fetcher.lua
 msgid "The catalog has been permanently moved. Please update catalog URL to '%1'."
@@ -1825,24 +2057,33 @@ msgid "These files are already on the device:"
 msgstr ""
 
 #: ui/dialogs/update_dialog.lua
-msgid "This KOReader can't open zip archives. Install the update by hand from:\n"
+msgid ""
+"This KOReader can't open zip archives. Install the update by hand from:\n"
 "%1"
 msgstr ""
 
 #: core/feed_fetcher.lua
-msgid "This address is a web page, not an OPDS catalog:\n"
+msgid ""
+"This address is a web page, not an OPDS catalog:\n"
 "\n"
 "%1\n"
 "\n"
 "Check the catalog URL; the server's documentation gives the address of its OPDS feed."
 msgstr ""
 
+#: core/download_manager.lua
+msgid "This book is in Downloads already."
+msgid_plural "These books are in Downloads already."
+msgstr[0] ""
+msgstr[1] ""
+
 #: utils/auth_document.lua
 msgid "This is server-provided information, not permission to send credentials to advertised links."
 msgstr ""
 
 #: ui/dialogs/update_dialog.lua
-msgid "This release can't be installed from here. Download it from its release page instead:\n"
+msgid ""
+"This release can't be installed from here. Download it from its release page instead:\n"
 "%1"
 msgstr ""
 
@@ -1859,13 +2100,15 @@ msgid "Thumbnails on navigation entries"
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Thumbnails on navigation entries disabled.\n"
+msgid ""
+"Thumbnails on navigation entries disabled.\n"
 "\n"
 "Changes apply on next catalog browse."
 msgstr ""
 
 #: config/settings_menu.lua
-msgid "Thumbnails on navigation entries enabled.\n"
+msgid ""
+"Thumbnails on navigation entries enabled.\n"
 "\n"
 "Changes apply on next catalog browse."
 msgstr ""
@@ -1898,8 +2141,12 @@ msgstr ""
 msgid "URL cannot be empty"
 msgstr ""
 
-#: ui/utils.lua
+#: core/mappers/atom.lua core/mappers/opds2.lua ui/utils.lua
 msgid "Unknown"
+msgstr ""
+
+#: core/mappers/atom.lua
+msgid "Unknown Author"
 msgstr ""
 
 #: ui/dialogs/pin_dialog.lua
@@ -1958,22 +2205,6 @@ msgstr ""
 msgid "catalog removed"
 msgstr ""
 
-#: ui/dialogs/settings_dialogs.lua
-msgid "cols"
-msgstr ""
-
-#: ui/dialogs/settings_dialogs.lua
-msgid "columns (balanced)"
-msgstr ""
-
-#: ui/dialogs/settings_dialogs.lua
-msgid "columns (compact)"
-msgstr ""
-
-#: ui/dialogs/settings_dialogs.lua
-msgid "columns (wider)"
-msgstr ""
-
 #: core/stream_sync.lua
 msgid "complete"
 msgstr ""
@@ -2006,10 +2237,6 @@ msgstr ""
 msgid "off"
 msgstr ""
 
-#: ui/dialogs/book_info_dialog.lua
-msgid "pages"
-msgstr ""
-
 #: ui/search_all.lua
 msgid "sign-in failed"
 msgstr ""
@@ -2019,92 +2246,7 @@ msgid "the download folder itself"
 msgstr ""
 
 #: ui/dialogs/folder_template_dialog.lua
-msgid "{%1} is not one of the names:\n"
+msgid ""
+"{%1} is not one of the names:\n"
 "%2"
 msgstr ""
-
-#: core/download_manager.lua
-msgid "1 book added to Downloads"
-msgid_plural "%1 books added to Downloads"
-msgstr[0] ""
-msgstr[1] ""
-
-#: core/download_manager.lua
-msgid "1 book could not be downloaded"
-msgid_plural "%1 books could not be downloaded"
-msgstr[0] ""
-msgstr[1] ""
-
-#: core/download_manager.lua
-msgid "1 book downloaded"
-msgid_plural "%1 books downloaded"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/batch_download.lua
-msgid "1 book has no format KOReader can open."
-msgid_plural "%1 books have no format KOReader can open."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/batch_download.lua
-msgid "1 book is on the device already."
-msgid_plural "%1 books are on the device already."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/batch_download.lua
-msgid "1 book on the device is left out."
-msgid_plural "%1 books on the device are left out."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/batch_download.lua
-msgid "1 book selected"
-msgid_plural "%1 books selected"
-msgstr[0] ""
-msgstr[1] ""
-
-#: core/download_manager.lua
-msgid "1 book was on the device already"
-msgid_plural "%1 books were on the device already"
-msgstr[0] ""
-msgstr[1] ""
-
-#: config/settings_menu.lua
-msgid "1 page"
-msgid_plural "%1 pages"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/batch_download.lua
-msgid "Download 1 book to:\n"
-"%2"
-msgid_plural "Download %1 books to:\n"
-"%2"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/batch_download.lua
-msgid "Include the book on the device"
-msgid_plural "Include the %1 books on the device"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/search_all.lua
-msgid "Searches %1 catalog."
-msgid_plural "Searches %1 catalogs."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/batch_download.lua
-msgid "The book has no format KOReader can open."
-msgid_plural "None of the %1 books has a format KOReader can open."
-msgstr[0] ""
-msgstr[1] ""
-
-#: core/download_manager.lua
-msgid "This book is in Downloads already."
-msgid_plural "These books are in Downloads already."
-msgstr[0] ""
-msgstr[1] ""

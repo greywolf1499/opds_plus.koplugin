@@ -1,3 +1,6 @@
+-- Before any other module of the plugin: some read translated text as they load
+require("core.i18n").load()
+
 local BD = require("ui/bidi")
 local ConfirmBox = require("ui/widget/confirmbox")
 local DataStorage = require("datastorage")
@@ -26,10 +29,7 @@ local SettingsMenu = require("config.settings_menu")
 local SettingsDialogs = require("ui.dialogs.settings_dialogs")
 
 -- Import state manager
-local I18n = require("core.i18n")
 local StateManager = require("core.state_manager")
-
-I18n.load()
 
 -- Loaded now, so an update that replaces the files on disk never mixes them into this process
 local UpdateDialog = require("ui.dialogs.update_dialog")
@@ -45,7 +45,6 @@ local OPDS = WidgetContainer:extend {
 }
 
 function OPDS:init()
-    I18n.load(self.path)
     -- Initialize settings
     local settings_manager = Settings:new(self.opds_settings_file)
     self.settings_manager = settings_manager

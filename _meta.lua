@@ -1,13 +1,9 @@
-local src = debug.getinfo(1, "S").source
-if src:sub(1, 1) == "@" then
-    local dir = src:sub(2):match("^(.*)/_meta%.lua$")
-    if dir then
-        local ok, i18n = pcall(dofile, dir .. "/core/i18n.lua")
-        if ok and i18n and i18n.load then
-            i18n.load(dir)
-        end
-    end
-end
+-- KOReader runs this file as the plugin when the plugin is disabled, and then main.lua never loads, so the
+-- translations are loaded here too (loading twice changes nothing). It must not fail: the list of plugins
+-- is built from it.
+pcall(function()
+    require("core.i18n").load()
+end)
 
 local _ = require("gettext")
 local V = require("opds_plus_version")
