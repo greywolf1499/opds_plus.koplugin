@@ -5,6 +5,8 @@
 - [Installation](Installation)
 - [Updating](Updating)
 - [Views and Features](Views-and-Features)
+- [Settings](Settings)
+- [Gallery](Gallery)
 
 **Servers**
 
@@ -16,4 +18,5 @@
 **Help**
 
 - [Troubleshooting](Troubleshooting)
+- [Known limitations](Known-Limitations)
 - [Issues](https://github.com/greywolf1499/opds_plus.koplugin/issues)

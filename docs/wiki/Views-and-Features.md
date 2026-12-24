@@ -1,9 +1,8 @@
 # Views and Features
 
-Settings are under **OPDS Plus Catalog → Settings** and are kept between sessions. They are grouped into
-**Catalogs**, **Appearance**, **Covers**, **Downloads** and **Page streaming**, then **Updates**, **Developer** and
-**About**. An entry with a value shows it (for example **Cache size: 64 MB**), and the menu stays open while you
-change it.
+Open OPDS Plus from the File Browser's top menu (the ⋮ or ≡ icon): **OPDS Plus Catalog → Browse catalogs**.
+Settings are under **OPDS Plus Catalog → Settings** and are kept between sessions; the [Settings](Settings) page
+describes every one of them, and the [Gallery](Gallery) shows the screens.
 
 ## List View and Grid View
 
@@ -16,7 +15,7 @@ change it.
   size from 5% to 25%.
 - **Grid View** shows covers in 2 to 4 columns. Under **Appearance → Grid view**, **Layout** has Compact
   (4 columns), Balanced (3) and Spacious (2); **Borders** sets no borders, a hash grid or individual tiles, with
-  their thickness and colour.
+  their thickness (1 to 5 pixels) and colour (light gray, dark gray or black).
 - Switch between them with the menu at the top left of a catalog page (**Switch to Grid View** / **Switch to List
   View**), or set the default under **Settings → Appearance → Display mode**.
 
@@ -24,16 +23,20 @@ change it.
 
 ## Fonts and text
 
-**Appearance → Fonts & text** sets the font, size and weight of titles and of the details under them, separately or
-with one font for both, and the colour of the details.
+**Appearance → Fonts & text** sets the font (any of KOReader's built-in fonts or your own), size and weight of titles
+and of the details under them, separately or with one font for both, and the colour of the details.
 
 ## Book details and downloads
 
 ![Book details](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/book_details.png)
 
-Tapping a book opens its details: cover, authors, series and number, publisher, publication date, language,
-description and the formats you can download, when the catalog provides them. From there you can download a
-format, choose the folder, change the file name, or view the cover.
+Tapping a book opens its details before anything is downloaded: cover, authors, series and number, publisher,
+publication date, language, description and the formats you can download, when the catalog provides them. From
+there you can download a format, choose the folder, change the file name, or view the cover.
+
+Every author of a book is listed. When the catalog provides it, the series and the book's number in it, such as
+❖ Dune Chronicles #2, show in List View and in the book details. OPDS Plus reads them from Calibre and Calibre-Web
+style descriptions, `dc:series` elements and Grimmory feeds.
 
 OPDS Plus removes a leading Calibre-style `SERIES:` metadata line from the description only when
 its name and number match the series field. Rating/tags and the story text remain; a series mentioned in
@@ -153,14 +156,37 @@ Replacing the listing or closing its browser releases unused images. This does n
 
 ## Catalogs
 
-- **Add catalog** is in the menu at the top left of the list of catalogs. Inside a catalog, the same menu's
-  **Add catalog** saves the page you are on as a catalog of its own, and **Pin to catalog list** pins it
-  (see [Pinned feeds](#pinned-feeds)).
+Six public catalogs come with OPDS Plus: Project Gutenberg, Standard Ebooks, ManyBooks, Internet Archive,
+textos.info (Spanish) and Gallica (French). Select one to start browsing.
+
 - Long-press a catalog to edit, delete or sync it.
 - **Settings → Catalogs → Default catalog** opens your favourite catalog straight away when you browse
   catalogs. Press Back for the list.
 - **Search** and **facets** (filters such as genre, with their counts) are in the menu at the top left when the
   catalog offers them. To search every catalog at once, see [Search all catalogs](#search-all-catalogs).
+
+![Facets of a catalog](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/opds2_facets.png)
+
+### Adding your own catalogs
+
+1. Open **OPDS Plus Catalog → Browse catalogs**.
+2. Tap the menu at the top left of the list of catalogs and select **Add catalog**.
+3. Enter:
+   - the catalog name
+   - the OPDS feed URL
+   - a username and password, if the server needs them
+   - **Keep offline copies**, ticked for catalogs without a login (see [Browsing offline](#browsing-offline))
+4. The new catalog appears in the list. Long-press it to edit, delete or sync it.
+
+The server guides list the address to use: [Calibre-Web](Calibre-Web), [Kavita](Kavita), [Komga](Komga) and
+[OPDS 2.0](OPDS-2.0) catalogs. A server behind Cloudflare Access or a similar gateway needs
+[custom HTTP headers](#custom-http-headers) as well.
+
+Inside a catalog, the same menu's **Add catalog** saves the page you are on as a catalog of its own, and **Pin to
+catalog list** lists it above your catalogs instead, using the login of the catalog it belongs to (see
+[Pinned feeds](#pinned-feeds)).
+
+### Catalog loading
 
 Catalog requests, parsing and mapping run in the background. Tap or press a key while
 **Loading catalog...** is shown to cancel without replacing the current listing or changing its page or
@@ -169,10 +195,8 @@ waiting for Wi-Fi. Catalog pages are fetched sequentially as needed; results are
 
 If a background process cannot start, the plugin asks before trying in the foreground. **Load** pauses input
 until that request finishes; **Cancel** leaves the current page alone. This is independent of the cover
-download setting. It does not speed up the server itself, and final widget construction still uses the UI
-thread.
-
-![Facets of a catalog](https://raw.githubusercontent.com/greywolf1499/opds_plus.koplugin/main/.github/screenshots/opds2_facets.png)
+download setting (**Parallel cover downloads**). It does not speed up the server itself, and final widget
+construction still uses the UI thread.
 
 ### Pinned feeds
 
@@ -248,29 +272,59 @@ copies** in a catalog's **Edit** dialog to choose for that catalog. Search resul
 
 ## Custom HTTP headers
 
-Some servers only answer requests with extra headers: a server behind Cloudflare Access, for example, expects
-`CF-Access-Client-Id` and `CF-Access-Client-Secret`. In a catalog's **Edit** dialog, tap **Headers** and write
-one `Name: value` per line.
+Some servers only answer requests that carry extra headers. A Calibre-Web, COPS or Kavita server behind Cloudflare
+Access (Zero Trust), for example, expects `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
 
-- The headers go with everything sent to the catalog's own server (same scheme, host and port): pages, covers,
-  downloads, sync and Kavita page streaming. A redirect to another server is followed without them.
-- `Host`, `Content-Length`, `Connection` and `Accept-Encoding` can't be set. An `Authorization` header replaces
-  the catalog's username and password.
-- Headers are saved as plain text in `opdsplus.lua`, like passwords.
-- Linked [authentication-document discovery](OPDS-2.0#authentication-discovery) sends neither catalog
-  credentials nor custom headers.
+1. Add a catalog, or long-press an existing one and tap **Edit**.
+2. Tap **Headers**, in the row with **Cancel** and **Save**.
+3. Write one header per line as `Name: value`, then tap **OK** and **Save**.
+
+```
+CF-Access-Client-Id: <your client id>
+CF-Access-Client-Secret: <your client secret>
+```
+
+The button shows how many headers the catalog has, such as **Headers (2)**.
+
+- The headers go with everything the plugin asks that server for: catalog pages, covers, downloads, sync and
+  Kavita page streaming.
+- They are only sent to the catalog's own server, meaning the same scheme, host and port: `http` and `https`, or
+  two different ports, count as different servers. A request that is redirected to another server is followed
+  without them. Catalogs on the same server share their headers: the first catalog in the list that has headers
+  decides what is sent to that server.
+- `Host`, `Content-Length`, `Connection` and `Accept-Encoding` can't be set, because the plugin has to control them
+  itself. A custom `Authorization` header replaces the catalog's username and password.
+- Treat headers like a password. They are saved as plain text in `opdsplus.lua`, so anyone who can read that file
+  can read them.
+- Linked [authentication-document discovery](OPDS-2.0#authentication-discovery) is deliberately anonymous: it sends
+  neither catalog credentials nor custom headers.
+
+### Logins and caches
+
+From 1.6.0, the catalog's username and password are scoped to its scheme, host and port, including the **first**
+request to a linked feed, cover, download or stream. A foreign link does not inherit the source login, and saving
+it as a subcatalog does not copy that login. Destination-specific custom headers still apply. Older download-queue
+entries without a saved catalog origin withhold Basic credentials and show a notice; remove and re-add any entries
+that need authentication.
+
+Feed and cover caches are separated by authentication context. Changing a login or custom headers can trigger fresh
+requests; old unscoped cover entries are no longer read. Header changes can invalidate caches for other catalogs
+too, because redirected requests may use those headers. Cache limits and cleanup remain unchanged, and credentials
+are not stored in cache names.
 
 ## Sync
 
-Sync downloads new books from the catalogs that have **Sync catalog** ticked in their **Edit** dialog.
+Sync downloads new books from the catalogs that have **Sync catalog** ticked in their **Edit** dialog (long-press a
+catalog, tap **Edit**).
 
-1. In the menu at the top left of the list of catalogs, tap **Set sync folder** (sync needs one), and optionally
-   **Set max number of files to sync** and **Set file types to sync**.
+1. In the menu at the top left of the list of catalogs, tap **Set sync folder** (sync needs one before it can
+   start), and optionally **Set max number of files to sync** and **Set file types to sync**.
 2. Tap **Sync all catalogs**. It stops at the last book synced before; **Force sync all catalogs** goes through
-   the whole catalog again. A single catalog can be synced from its long-press menu.
+   the whole catalog again. Both only cover catalogs with **Sync catalog** ticked. A single catalog can be synced
+   or force-synced from its long-press menu.
 
-Both actions are also in KOReader's gesture manager as **OPDS Plus: Sync all catalogs** and **OPDS Plus: Force
-sync all catalogs**.
+Both actions are also in KOReader's gesture manager (and its action configuration), registered as **OPDS Plus: Sync
+all catalogs** and **OPDS Plus: Force sync all catalogs**.
 
 This is separate from the default-off **Sync streaming progress** setting, which synchronizes page positions
 for supported Kavita/Komga streams. See the [streaming guide](Kavita#two-way-streaming-progress) for consent,
@@ -290,12 +344,24 @@ Kavita and Komga can send comics page by page instead of as a file (see [Kavita]
 
 ## Keyboard and D-pad
 
-On devices with keys, the D-pad moves the focus (an underline) from item to item, **Enter** opens it, **Back**
-goes up one level (and closes the browser at the top), and **Home** closes the browser.
+On devices with hardware keys, you can browse without the touchscreen:
+
+- **D-pad**: moves the focus from item to item (cell by cell in Grid View). An underline shows where it is.
+- **Enter** (the centre button of the D-pad): opens the focused item.
+- **Back**: goes up one catalog level, and closes the browser from the top level. In the book details it closes the
+  dialog.
+- **Home**: closes the browser.
 
 ## Where things are kept
 
-- Settings, catalogs (with their passwords and headers) and download history: `<KOReader folder>/settings/opdsplus.lua`.
+- Settings: `<KOReader folder>/settings/opdsplus.lua`. It holds:
+  - the catalog list, including each catalog's passwords, custom HTTP headers and the search address found for
+    **Search all catalogs**;
+  - pinned feeds (their name, address and catalog, without credentials);
+  - download history;
+  - display preferences, font settings and the grid layout;
+  - update settings: whether to check weekly, when the last check was, and a skipped version;
+  - local page-stream positions and synchronization baselines, without API tokens.
 - Where downloaded books were saved (at most 5000, without their download links): `<KOReader folder>/settings/opdsplus_library.lua`.
 - Cached covers: `<KOReader folder>/cache/opds_plus/`.
 - Offline copies of catalog pages: `<KOReader folder>/cache/opds_plus/feeds/`, one file per page, written as the
