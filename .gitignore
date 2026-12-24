@@ -15,6 +15,9 @@ opds_plus.koplugin.zip
 /dist/
 /tmp/
 
+# Compiled translations: built from the .po files by scripts/l10n.py, never committed
+*.mo
+
 # Local test toolchain (see scripts/setup_test_env.sh)
 /.lua_env/
 /.tools/

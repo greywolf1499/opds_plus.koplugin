@@ -4,6 +4,9 @@
 #   tools/e2e/catalog/run.sh                       every scenario but the explicit ones
 #   tools/e2e/catalog/run.sh opds2,series          only these scenarios
 #   HARNESS_KEEP=1 tools/e2e/catalog/run.sh shots  keeps the work dir (screenshots are in shots/)
+#   HARNESS_LANGUAGE=fr tools/e2e/catalog/run.sh translations
+#                                                  KOReader in French (a folder name of its l10n); the translations
+#                                                  scenario checks that the plugin follows
 #
 # Needs xvfb-run, python3, curl and KOReader in $KOREADER_DIR (/usr/lib/koreader). The plugin directory is
 # the repository (PLUGIN_DIR overrides it), linked into a throwaway KO_HOME under /tmp/opds_plus_test_harness.*.
@@ -49,6 +52,10 @@ mkdir -p "$KO_HOME/plugins" "$KO_HOME/patches" "$KO_HOME/settings" "$WORK/home" 
 ln -s "$PLUGIN_DIR" "$KO_HOME/plugins/opds_plus.koplugin"
 cp "$HERE/driver.lua" "$KO_HOME/patches/2-harness.lua"
 cp "$HERE/reader_seed.lua" "$KO_HOME/settings.reader.lua"
+# A run in another language needs the compiled catalogues, which git does not track (a release has them)
+if [[ -n "${HARNESS_LANGUAGE:-}" && "$PLUGIN_DIR" == "$ROOT" ]]; then
+	python3 "$ROOT/scripts/l10n.py" compile > /dev/null
+fi
 
 PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 BASE="http://127.0.0.1:$PORT"
