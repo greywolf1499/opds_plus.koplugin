@@ -438,7 +438,7 @@ function OPDSBrowser:showDownloads(item)
 
     local function createTitle(path, file)
         return T(_("Download folder:\n%1\n\nDownload filename:\n%2\n\nDownload file type:"),
-            BD.dirpath(path), file or _(Constants.DEFAULT_FILENAME))
+            BD.dirpath(path), file or _("<server filename>"))
     end
 
     self.download_dialog = DownloadDialogBuilder.buildDownloadDialog(self, item, filename, createTitle)
