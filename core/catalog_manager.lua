@@ -66,7 +66,8 @@ end
 -- @param fields table Input fields: [1]=title, [2]=url, [3]=username, [4]=password, [5]=raw_names, [6]=sync,
 -- [7]=custom HTTP headers (a list of { name, value }, copied; none when empty or nil), [8]=stream progress sync,
 -- [9]=download subfolders (nil for those of all catalogs, "" for none), [10]=keep copies of its pages for
--- browsing without Wi-Fi (true or false; nil to keep them when it has no credentials or custom headers)
+-- browsing without Wi-Fi (true or false; nil to keep them when it has no credentials or custom headers),
+-- [11]=sync the feeds the catalog links to when its own page lists no books (false for no; on otherwise)
 -- @param item table|nil Root list entry of the catalog to update (nil for new)
 -- @param no_refresh boolean Don't refresh item table if true
 -- @return number|nil, number|nil, boolean, number Root list position of the catalog, item number to show
@@ -79,6 +80,9 @@ function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, 
 	local headers = RequestHeaders.copy(fields[7])
 	local cache_offline = fields[10]
 	if type(cache_offline) ~= "boolean" then cache_offline = nil end
+	-- Syncing linked feeds is on by default, so only "off" is stored
+	local sync_linked_feeds
+	if fields[11] == false then sync_linked_feeds = false end
 	local new_server = {
 		title     = fields[1],
 		url       = fields[2]:match("^%a+://") and fields[2] or "http://" .. fields[2],
@@ -90,6 +94,7 @@ function CatalogManager.editCatalogFromInput(servers, item_table, fields, item, 
 		stream_sync = fields[8] == true or nil,
 		folder_template = fields[9],
 		cache_offline = cache_offline,
+		sync_linked_feeds = sync_linked_feeds,
 	}
 
 	local server_idx, position, itemnumber
@@ -441,6 +446,7 @@ function CatalogManager.duplicateCatalog(server, new_title)
 		headers = headers and #headers > 0 and headers or nil,
 		folder_template = server.folder_template,
 		cache_offline = server.cache_offline,
+		sync_linked_feeds = server.sync_linked_feeds,
 		last_download = nil, -- Don't copy sync state
 	}
 end

@@ -347,6 +347,29 @@ This is separate from the default-off **Sync streaming progress** setting, which
 for supported Kavita/Komga streams. See the [streaming guide](Kavita#two-way-streaming-progress) for consent,
 conflicts and limitations. Downloaded-book reading positions are not synchronized.
 
+### Catalogs that link to other feeds
+
+A catalog whose own page lists no books, only links to other feeds, such as a combined feed or a start page with
+categories, is synced through those feeds:
+
+- Sync reads each feed the page links to, to its last page, then the next one, in the order they are listed. It
+  goes down to 3 links below the catalog's page and opens at most 40 feed pages per catalog, the catalog's page
+  included, never the same page twice. A catalog with more than that is not synced to the end: sync stops at the
+  same place every time.
+- A feed that can't be loaded shows the usual error message, and sync goes on with the next one.
+- There is no "stops at the last book synced before" here, since the books come from several feeds. Books already
+  on the device are left out instead: the ones marked as downloaded in the catalog, and any file where sync would
+  save the book. Books still waiting to be downloaded from an earlier sync are not queued again. A book you delete
+  or move comes back with the next sync while a feed still lists it.
+- **Set max number of files to sync** counts the new books of all the catalog's feeds together, in the order sync
+  finds them. **Force sync** queues books that are on the device again, also up to that number.
+- Every sync reads all those feed pages again, one request each, even when nothing changed.
+- Project Gutenberg's pages about one book are not opened this way, nor a listing of them. A Gutenberg listing as
+  the catalog's own page syncs as before.
+- To sync only what the catalog's own page lists, untick **Sync linked feeds** in its **Edit** dialog.
+
+A catalog that lists books on its own page syncs as before, whatever **Sync linked feeds** says.
+
 ## Page streaming
 
 Kavita and Komga can send comics page by page instead of as a file (see [Kavita](Kavita#page-streaming)). From

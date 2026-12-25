@@ -185,6 +185,20 @@ describe("the catalog menus", function()
 			return MenuBuilder.buildCatalogEditDialog(browser, item)
 		end
 
+		it("offers to sync linked feeds, ticked unless the catalog has it turned off", function()
+			local LINKED = "Sync linked feeds"
+			assert.is_true(checkbox(edit(nil, {}), LINKED).checked)
+			assert.is_true(checkbox(edit({ url = "https://a.example" }, {}), LINKED).checked)
+			assert.is_false(checkbox(edit({ url = "https://a.example", sync_linked_feeds = false }, {}), LINKED).checked)
+
+			local dialog = edit(nil, { "A", "https://a.example", "", "" })
+			save(dialog)
+			assert.is_true(saved[1].fields[11])
+			checkbox(dialog, LINKED):onTapCheckButton()
+			save(dialog)
+			assert.is_false(saved[2].fields[11])
+		end)
+
 		it("offers to keep offline copies, ticked for a catalog without credentials", function()
 			assert.is_true(checkbox(edit(nil, {}), KEEP).checked)
 			assert.is_true(checkbox(edit({ url = "https://a.example", cache_offline = true, username = "ann" }, {}), KEEP).checked)

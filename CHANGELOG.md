@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Sync linked feeds** (#158): a catalog whose own page lists no books, only links to other feeds (a combined feed, or a start page with categories), found nothing to sync. Sync now reads the feeds it links to, each to its last page, down to 3 links below the catalog's page and at most 40 feed pages per catalog, never the same page twice, going on when one can't be loaded. These catalogs keep no "newest book" marker: books already on the device or still waiting to be downloaded are left out instead (**Force sync** queues the ones on the device again), and **Set max number of files to sync** counts the books of all their feeds together. On by default; the catalog's **Edit** dialog has **Sync linked feeds** to turn it off. A catalog that lists books on its own page syncs as before. **After updating:** a catalog with **Sync catalog** ticked whose start page only links to other feeds (as the start pages of Calibre-Web, Kavita and Komga do) synced nothing until now, and its next sync downloads up to the maximum number of books from its feeds. Untick **Sync linked feeds** in its **Edit** dialog to keep it as it was.
+
 ## [1.8.0] - 2026-12-25
 
 OPDS Plus can now be translated and comes with a French translation, and it can import the catalogs of KOReader's own OPDS plugin. Update from within KOReader: **OPDS Plus Catalog → Settings → Updates → Check for updates**.

@@ -30,6 +30,7 @@ function CatalogUtils.buildRootEntry(server)
 		headers    = server.headers,
 		searchable = server.url and server.url:match("%%s") and true or false,
 		sync       = server.sync,
+		sync_linked_feeds = server.sync_linked_feeds,
 		stream_sync = server.stream_sync,
 		folder_template = server.folder_template,
 		cache_offline = server.cache_offline,

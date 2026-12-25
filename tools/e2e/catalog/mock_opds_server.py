@@ -22,6 +22,9 @@ Endpoints (GET and HEAD):
   /opds/sync, /opds/sync_mixed, /opds/gut_root (+ /opds/gut_sub.opds)
                           small newest-first feeds for the sync scenarios (plain, link-less first entry,
                           Project Gutenberg style with a one-book sub-feed)
+  /opds/combined (+ /opds/combined_lib, /opds/combined_paper, /opds/combined_paper2)
+                          a combined feed: a page that only links to other feeds (a menu that links to /opds/sync,
+                          a daily paper with a next page, and itself)
   /cf/feed, /cf/cover/N.png, /cf/dl/N.epub
                           same data but 403 unless CF-Access-Client-Id/-Secret headers match
   /cover/N.png /thumb/N.png /dl/N.epub   media (?delay=SECONDS, ?fail=1 answers HTTP 500)
@@ -232,6 +235,18 @@ def sync_feed(kind):
                     [nav_entry("Gutenberg style book", "/opds/gut_sub.opds", content="sub-feed with one book")])
     if kind == "gut_sub":
         return feed("Gutenberg style sub-feed", "/opds/gut_sub.opds", ACQ, [book_entry(921)])
+    if kind == "combined":
+        return feed("Combined feed", "/opds/combined", NAV, [
+            nav_entry("Library", "/opds/combined_lib", kind=NAV),
+            nav_entry("Daily paper", "/opds/combined_paper"),
+            nav_entry("Back to the start", "/opds/combined", kind=NAV)])
+    if kind == "combined_lib":
+        return feed("Library menu", "/opds/combined_lib", NAV, [nav_entry("New books", "/opds/sync")])
+    if kind == "combined_paper":
+        return feed("Daily paper", "/opds/combined_paper", ACQ, [book_entry(931)],
+                    links=f'  <link rel="next" href="/opds/combined_paper2" type="{ACQ}"/>\n')
+    if kind == "combined_paper2":
+        return feed("Daily paper, page 2", "/opds/combined_paper2", ACQ, [book_entry(932)])
     return None
 
 
@@ -694,7 +709,9 @@ class Handler(BaseHTTPRequestHandler):
         if url_path == "/opds/echo":
             return 200, ACQ, echo_feed(hdr).encode()
         sync_kinds = {"/opds/sync": "sync", "/opds/sync_mixed": "mixed", "/opds/gut_root": "gut_root",
-                      "/opds/gut_sub.opds": "gut_sub"}
+                      "/opds/gut_sub.opds": "gut_sub", "/opds/combined": "combined",
+                      "/opds/combined_lib": "combined_lib", "/opds/combined_paper": "combined_paper",
+                      "/opds/combined_paper2": "combined_paper2"}
         if url_path in sync_kinds:
             return 200, ACQ, sync_feed(sync_kinds[url_path]).encode()
         if url_path in ("/opds/desc", "/opds/desc_sync"):

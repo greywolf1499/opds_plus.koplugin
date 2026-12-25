@@ -379,8 +379,8 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 	-- the catalog follows its credentials and headers when they change later
 	local keep_copies_touched = false
 
-	local dialog, check_button_raw_names, check_button_sync_catalog, check_button_stream_sync,
-		check_button_keep_copies
+	local dialog, check_button_raw_names, check_button_sync_catalog, check_button_sync_linked_feeds,
+		check_button_stream_sync, check_button_keep_copies
 
 	-- Kept short: it shares the row with Cancel and Save, and a longer label is cut off once a count is added
 	local function headersButtonText()
@@ -524,6 +524,7 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 						elseif item then
 							new_fields[10] = item.cache_offline
 						end
+						new_fields[11] = check_button_sync_linked_feeds.checked == true
 						local function save()
 							browser:editCatalogFromInput(new_fields, item)
 							UIManager:close(dialog)
@@ -552,6 +553,13 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 		checked = item and item.sync,
 		parent = dialog,
 	}
+	-- On by default: used only when the catalog's own page lists no books, only links to other feeds
+	check_button_sync_linked_feeds = CheckButton:new {
+		-- translators: checkbox of a catalog: sync the feeds its page links to, when the page lists no books
+		text = _("Sync linked feeds"),
+		checked = not item or item.sync_linked_feeds ~= false,
+		parent = dialog,
+	}
 	check_button_stream_sync = CheckButton:new {
 		text = _("Sync streaming progress"),
 		checked = item and item.stream_sync == true,
@@ -567,6 +575,7 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 	}
 	dialog:addWidget(check_button_raw_names)
 	dialog:addWidget(check_button_sync_catalog)
+	dialog:addWidget(check_button_sync_linked_feeds)
 	dialog:addWidget(check_button_stream_sync)
 	dialog:addWidget(check_button_keep_copies)
 

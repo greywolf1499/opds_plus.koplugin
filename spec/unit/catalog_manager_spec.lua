@@ -313,6 +313,19 @@ describe("CatalogManager", function()
 			assert.is_nil(servers[1].cache_offline)
 		end)
 
+		it("stores only when syncing the feeds the catalog links to is turned off, as it is on by default", function()
+			local servers, menu = library({})
+			CatalogManager.editCatalogFromInput(servers, menu, dialogFields({ [11] = false }))
+			assert.is_false(servers[1].sync_linked_feeds)
+			assert.is_false(menu[2].sync_linked_feeds)
+
+			for _, fields in ipairs({ dialogFields({ [11] = true }), dialogFields() }) do
+				servers, menu = library({})
+				CatalogManager.editCatalogFromInput(servers, menu, fields)
+				assert.is_nil(servers[1].sync_linked_feeds)
+			end
+		end)
+
 		it("describes the new catalog in the menu like a menu built from the saved list", function()
 			local servers, menu = library({})
 

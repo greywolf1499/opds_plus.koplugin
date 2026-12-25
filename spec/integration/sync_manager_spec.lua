@@ -18,6 +18,8 @@ describe("SyncManager", function()
 			["socket.http"] = {},
 			socketutil = {},
 			["ui/downloadmgr"] = chooser,
+			luasettings = require("support.luasettings"),
+			["ffi/sha2"] = require("support.sha256_stub"),
 			["core.state_manager"] = {
 				getInstance = function()
 					return state
@@ -483,6 +485,30 @@ describe("SyncManager", function()
 			assert.equals(1, #browser.pending_syncs)
 			assert.equals("https://pg.example.org/ebooks/1.epub", browser.pending_syncs[1].url)
 			assert.equals(pages[entry.url][2], browser.routed[1])
+		end)
+
+		it("leaves out a book of a linked feed that the ledger of downloaded books knows by its id", function()
+			helper.global("G_reader_settings", { readSetting = function() return nil end })
+			local LocalLibrary = require("services.local_library_index")
+			LocalLibrary.open(dir .. "/opdsplus_library.lua")
+			local saved = dir .. "/Dune.epub"
+			local file = assert(io.open(saved, "w"))
+			file:write("book")
+			file:close()
+			-- Downloaded before from a link that has changed since, as a signed link does
+			LocalLibrary.record(saved, BOOKS .. "dune.epub?sig=old", LocalLibrary.bookId(SERVER_URL, "urn:uuid:dune"))
+
+			local browser = fill({
+				[SERVER_URL] = page({ { title = "New", url = SERVER_URL .. "/new", acquisitions = {} } }),
+				[SERVER_URL .. "/new"] = page({
+					book("Dune", BOOKS .. "dune.epub?sig=new", { id = "urn:uuid:dune" }),
+					book("Emma", BOOKS .. "emma.epub", { id = "urn:uuid:emma" }),
+				}),
+			})
+
+			assert.equals(1, #browser.pending_syncs)
+			assert.equals(BOOKS .. "emma.epub", browser.pending_syncs[1].url)
+			assert.same({}, browser.updated)
 		end)
 	end)
 

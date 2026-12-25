@@ -703,6 +703,62 @@ local function syncguards_steps()
     return steps
 end
 
+-- A catalog whose page only links to other feeds (#158): sync goes through them and keeps no marker; the next
+-- sync finds the books on the device, and with the catalog's switch off only its own page is read.
+local function synclinked_steps()
+    local p, server, dir, c
+    return {
+        function(advance)
+            current = "synclinked"
+            c = checker("synclinked")
+            p = plugin()
+            close_browser(p)
+            dir = fresh_dir()
+            p.settings.sync_dir = dir
+            server = add_server(p, "Mock Combined", "/opds/combined", true)
+            reset_toasts()
+            local handled = p:onStartOPDSSyncAllCatalogs()
+            c.check("A.handler_completes", handled ~= false)
+            wait_for(function()
+                return count_files(dir, ".epub") >= 5 and toast_has("5 books downloaded")
+            end, 40, function(ok)
+                c.check("A.books_of_every_linked_feed_and_page", ok, count_files(dir, ".epub") .. " files")
+                c.check("A.no_failure_toast", not toast_has("Sync failed"), toasts[#toasts])
+                c.check("A.no_marker", server.last_download == nil, server.last_download)
+                close_browser(p)
+                advance()
+            end)
+            return "async"
+        end,
+        -- B: nothing new: nothing queued, no duplicates dialog, one request per feed page
+        function()
+            reset_toasts()
+            local fetches = count_feed_fetches()
+            p:onStartOPDSSyncAllCatalogs()
+            fetches.restore()
+            c.check("B.up_to_date", toast_has("Up to date"), toasts[#toasts])
+            c.check("B.no_duplicates_dialog", not window_has_text("Duplicate files"))
+            c.check("B.one_request_per_feed_page", fetches.n == 5, fetches.n)
+            close_browser(p)
+        end,
+        -- C: with "Sync linked feeds" off, only the catalog's own page is read
+        function()
+            server.sync_linked_feeds = false
+            reset_toasts()
+            local fetches = count_feed_fetches()
+            p:onStartOPDSSyncAllCatalogs()
+            fetches.restore()
+            c.check("C.up_to_date", toast_has("Up to date"), toasts[#toasts])
+            c.check("C.only_the_catalog_page", fetches.n == 1, fetches.n)
+            close_browser(p)
+            remove_server(p, server)
+            p.settings.sync_dir = nil
+            remove_temp_dir(dir)
+            c.finish()
+        end,
+    }
+end
+
 -- "Delete plugin settings" from KOReader's plugin dialog (#82). Runs last: it removes the settings file.
 local function delsettings_steps()
     return {
@@ -5584,8 +5640,11 @@ local function streamsync_steps()
             UIManager:show(dialog)
             dialog.input_fields[1]:setText("Progress fixture")
             dialog.input_fields[2]:setText(address .. "/opds/v1.2/")
-            local checkbox = dialog._added_widgets[3][1]
-            c.check("setting_defaults_off", checkbox.text == "Sync streaming progress" and not checkbox.checked)
+            local checkbox
+            for _, row in ipairs(dialog._added_widgets) do
+                if row[1].text == "Sync streaming progress" then checkbox = row[1] end
+            end
+            c.check("setting_defaults_off", checkbox and not checkbox.checked)
             checkbox:toggleCheck()
             c.check("save_requires_confirmation", press_button(dialog, "Save")
                 and window_has_text("Enable two-way reading progress"))
@@ -7455,6 +7514,7 @@ local EXTRA = {
     { name = "rels", steps = rels_steps },
     { name = "syncgesture", steps = syncgesture_steps },
     { name = "syncguards", steps = syncguards_steps },
+    { name = "synclinked", steps = synclinked_steps },
     { name = "defaultcat", steps = defaultcat_steps },
     { name = "navcovers", steps = navcovers_steps },
     { name = "coverown", steps = coverown_steps },
