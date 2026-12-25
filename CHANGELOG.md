@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Sync linked feeds** (#158): a catalog whose own page lists no books, only links to other feeds (a combined feed, or a start page with categories), found nothing to sync. Sync now goes through the feeds it links to and their next pages, down to 3 links below the catalog's page and at most 40 feed pages per catalog, opening none twice and carrying on when one can't be loaded. These catalogs keep no "newest book" marker: books already on the device are left out instead (**Force sync** takes them again), and **Set max number of files to sync** counts the books of all their feeds together. On by default; the catalog's **Edit** dialog has **Sync linked feeds** to turn it off. A catalog that lists books on its own page syncs as before.
+
 ## [1.8.0] - 2026-12-25
 
 OPDS Plus can now be translated and comes with a French translation, and it can import the catalogs of KOReader's own OPDS plugin. Update from within KOReader: **OPDS Plus Catalog → Settings → Updates → Check for updates**.

@@ -343,6 +343,25 @@ catalog, tap **Edit**).
 Both actions are also in KOReader's gesture manager (and its action configuration), registered as **OPDS Plus: Sync
 all catalogs** and **OPDS Plus: Force sync all catalogs**.
 
+### Catalogs that link to other feeds
+
+A catalog whose own page lists no books, only links to other feeds, such as a combined feed or a start page with
+categories, is synced through those feeds:
+
+- Sync opens the feeds the page links to, the feeds those link to, and so on, down to 3 links below the catalog's
+  page, with the next pages of each feed. It opens at most 40 feed pages per catalog, the catalog's page included,
+  and never the same one twice. A feed that can't be loaded is skipped.
+- There is no "stops at the last book synced before" here, since the books come from several feeds. Books already
+  on the device are left out instead: the ones marked as downloaded in the catalog, and any file where sync would
+  save the book. A book you deleted comes back with the next sync while a feed still lists it. **Force sync** takes
+  every book again.
+- **Set max number of files to sync** counts the new books of all the catalog's feeds together.
+- Project Gutenberg's pages about one book are not opened this way. A Gutenberg listing, whose books are links to
+  such pages, syncs as before.
+- To sync only what the catalog's own page lists, untick **Sync linked feeds** in its **Edit** dialog.
+
+A catalog that lists books on its own page syncs as before, whatever **Sync linked feeds** says.
+
 This is separate from the default-off **Sync streaming progress** setting, which synchronizes page positions
 for supported Kavita/Komga streams. See the [streaming guide](Kavita#two-way-streaming-progress) for consent,
 conflicts and limitations. Downloaded-book reading positions are not synchronized.

@@ -9,6 +9,7 @@ local TextViewer = require("ui/widget/textviewer")
 local Trapper = require("ui/trapper")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
+local lfs = require("libs/libkoreader-lfs")
 local util = require("util")
 local _ = require("gettext")
 local T = require("ffi/util").template
@@ -208,24 +209,29 @@ function SyncManager.fillPendingSyncs(browser, server)
 	local dl_count                 = 1
 
 	local sync_list                = SyncManager.getSyncDownloadList(browser)
+
+	-- A catalog whose own page lists no books, only links to other feeds, finds nothing above. Unless that is
+	-- turned off for the catalog, the books of the feeds it links to are synced instead.
+	local from_linked_feeds        = false
+	if sync_list and #sync_list == 0 and SyncManager.syncsLinkedFeeds(server) then
+		local linked_books = SyncManager.getLinkedFeedsSyncList(browser, server.url)
+		if linked_books then
+			sync_list = linked_books
+			from_linked_feeds = true
+		end
+	end
+
 	if sync_list then
 		for i, entry in ipairs(sync_list) do
-			-- Handle Project Gutenberg style entries
-			local sub_table = {}
-			local item
-			if entry.url then
-				sub_table = SyncManager.getSyncDownloadList(browser, entry.url) or {}
-			end
-			if #sub_table > 0 then
-				-- Second element has most options, but a sub-feed may only have one entry
-				item = sub_table[2] or sub_table[1]
-			else
-				item = entry
+			local item = entry
+			if not from_linked_feeds then
+				item = SyncManager.getBookFromBookPage(browser, entry)
 			end
 
 			for j, link in ipairs(item.acquisitions) do
-				-- Only save first link in case of several file types
-				if i == 1 and j == 1 then
+				-- Only save first link in case of several file types. Books from several feeds have no single
+				-- newest book, so their catalog gets no marker.
+				if i == 1 and j == 1 and not from_linked_feeds then
 					new_last_download = link.href
 				end
 				local filetype = DownloadManager.getFiletype(link)
@@ -233,7 +239,10 @@ function SyncManager.fillPendingSyncs(browser, server)
 					if not file_list or file_list[filetype:lower()] then
 						local filename = browser:getFileName(entry)
 						local download_path = browser:getLocalDownloadPath(filename, filetype, link.href, item)
-						if dl_count <= browser.sync_max_dl then
+						-- With no marker to stop at, books already on the device are left out instead
+						local skip = from_linked_feeds and not browser.sync_force
+							and SyncManager.isOnDevice(browser, item, download_path)
+						if not skip and dl_count <= browser.sync_max_dl then
 							table.insert(browser.pending_syncs, {
 								file = download_path,
 								url = link.href,
@@ -260,6 +269,139 @@ function SyncManager.fillPendingSyncs(browser, server)
 		logger.dbg("Updating opds last download for server", server.title, "to", new_last_download)
 		browser:updateFieldInCatalog(server, "last_download", new_last_download)
 	end
+end
+
+--- Whether sync goes through the feeds a catalog links to when its own page lists no books.
+-- On unless turned off in the catalog's Edit dialog.
+-- @param server table Server configuration
+-- @return boolean
+function SyncManager.syncsLinkedFeeds(server)
+	return server.sync_linked_feeds ~= false
+end
+
+--- The book a feed entry stands for. Project Gutenberg lists each book as a link to a feed about that one book.
+-- @param browser table OPDSBrowser instance
+-- @param entry table Feed entry
+-- @return table The entry of the book in that feed, or the entry itself
+function SyncManager.getBookFromBookPage(browser, entry)
+	local sub_table = {}
+	if entry.url then
+		sub_table = SyncManager.getSyncDownloadList(browser, entry.url) or {}
+	end
+	if #sub_table > 0 then
+		-- Second element has most options, but a sub-feed may only have one entry
+		return sub_table[2] or sub_table[1]
+	end
+	return entry
+end
+
+--- Whether a book is on the device already: one the plugin downloaded before (as the "downloaded" marks of the
+-- browser find it), or any file where sync would save it.
+-- @param browser table OPDSBrowser instance
+-- @param item table Feed entry of the book
+-- @param download_path string Where sync would save it
+-- @return boolean
+function SyncManager.isOnDevice(browser, item, download_path)
+	return DownloadManager.findDownloaded(browser, item) ~= nil
+		or lfs.attributes(download_path, "mode") == "file"
+end
+
+-- An entry with something to download
+local function hasDownloadLink(entry)
+	local first = entry.acquisitions and entry.acquisitions[1]
+	return first ~= nil and first.href ~= nil
+end
+
+-- An entry with nothing to download, only an address
+local function isLinkOnly(entry)
+	return entry.url ~= nil and (entry.acquisitions == nil or #entry.acquisitions == 0)
+end
+
+-- A Project Gutenberg book: a link to a feed about that one book (see getBookFromBookPage)
+local function isBookPage(entry)
+	return isLinkOnly(entry) and util.stringEndsWith(entry.url, ".opds")
+end
+
+-- A link to another feed, such as one catalog of a combined feed or a category. The entry about signing in,
+-- which a page may end with, is not one.
+local function isFeedLink(entry)
+	return isLinkOnly(entry) and not isBookPage(entry) and not entry.authentication
+end
+
+-- Whether a feed lists no books, only links to other feeds
+local function onlyLinksToFeeds(items)
+	local has_feed_link = false
+	for _, entry in ipairs(items) do
+		if hasDownloadLink(entry) or isBookPage(entry) then
+			return false
+		end
+		has_feed_link = has_feed_link or isFeedLink(entry)
+	end
+	return has_feed_link
+end
+
+-- The entries of a feed, or nil when it can't be loaded, so that one broken feed doesn't stop the sync
+local function loadFeed(browser, url)
+	local ok, items = pcall(browser.genItemTableFromURL, browser, url)
+	if not ok or type(items) ~= "table" then
+		logger.warn("OPDS Plus: sync could not load feed", url, items)
+		return nil
+	end
+	return items
+end
+
+--- Get the books of a catalog whose own page lists none, only links to other feeds: a combined feed, or a
+-- start page with categories.
+-- Feeds are opened in the order they are found, each with its next pages, down to
+-- Constants.SYNC.LINKED_FEEDS_MAX_DEPTH links below the catalog's page. No more than
+-- Constants.SYNC.LINKED_FEEDS_MAX_PAGES feed pages are opened, the catalog's page included, and none twice.
+-- Project Gutenberg's book pages are not opened.
+-- @param browser table OPDSBrowser instance
+-- @param root_url string The catalog's own page
+-- @return table|nil The books, each once, or nil when the catalog's page lists books or links to no feed
+function SyncManager.getLinkedFeedsSyncList(browser, root_url)
+	local root = loadFeed(browser, root_url)
+	if not root or not onlyLinksToFeeds(root) then
+		return nil
+	end
+
+	local books = {}
+	local found = {}                  -- download link -> true, for the books in `books`
+	local opened = {}                 -- feed page -> true
+	local to_open = { { url = root_url, depth = 0 } }
+	local pages_opened = 0
+
+	while #to_open > 0 and pages_opened < Constants.SYNC.LINKED_FEEDS_MAX_PAGES do
+		local page = table.remove(to_open, 1)
+		if not opened[page.url] then
+			opened[page.url] = true
+			pages_opened = pages_opened + 1
+
+			-- The catalog's own page is loaded already
+			local items = page.url == root_url and root or loadFeed(browser, page.url)
+			local new_books = 0
+			for _, entry in ipairs(items or {}) do
+				if hasDownloadLink(entry) then
+					local href = entry.acquisitions[1].href
+					if not found[href] then
+						found[href] = true
+						table.insert(books, entry)
+						new_books = new_books + 1
+					end
+				elseif isFeedLink(entry) and page.depth < Constants.SYNC.LINKED_FEEDS_MAX_DEPTH then
+					table.insert(to_open, { url = entry.url, depth = page.depth + 1 })
+				end
+			end
+			local next_page = items and items.hrefs and items.hrefs.next
+			if next_page then
+				table.insert(to_open, { url = next_page, depth = page.depth })
+			end
+			logger.dbg("OPDS Plus: sync found", new_books, "books in", page.url)
+		end
+	end
+
+	logger.dbg("OPDS Plus: sync opened", pages_opened, "feed pages and found", #books, "books")
+	return books
 end
 
 --- Get list of books to download for sync

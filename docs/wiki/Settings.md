@@ -8,8 +8,10 @@ a row. Settings are kept between sessions; [Where things are kept](Views-and-Fea
 the files.
 
 A few settings are chosen per catalog instead, in the catalog's **Edit** dialog (long-press the catalog): **Keep
-offline copies**, **Download subfolders**, **Sync catalog**, **Use server filenames**, **Sync streaming progress**
-and **Headers**.
+offline copies**, **Download subfolders**, **Sync catalog**, **Sync linked feeds**, **Use server filenames**,
+**Sync streaming progress** and **Headers**. **Sync linked feeds** is ticked by default: sync goes through the
+feeds a catalog links to when its own page lists no books (see
+[Catalogs that link to other feeds](Views-and-Features#catalogs-that-link-to-other-feeds)).
 
 ## Catalogs
 

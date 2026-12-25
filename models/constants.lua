@@ -86,6 +86,10 @@ local Constants = {
 	SYNC = {
 		DEFAULT_MAX_DOWNLOADS = 50,
 		MAX_DOWNLOADS_LIMIT = 1000,
+		-- A catalog that only links to other feeds: how many links below its own page sync follows, and how
+		-- many feed pages one sync of it opens, so that a big tree of feeds can't keep the reader busy for long
+		LINKED_FEEDS_MAX_DEPTH = 3,
+		LINKED_FEEDS_MAX_PAGES = 40,
 		STEP = 10,
 		HOLD_STEP = 50,
 		-- Time window (in seconds) to consider a file as "recently downloaded"
