@@ -1299,7 +1299,7 @@ msgstr ""
 
 #: ui/dialogs/menu_builder.lua
 msgid "Import from KOReader's OPDS…"
-msgstr "Importer depuis l’OPDS de KOReader…"
+msgstr "Importer depuis le plugin OPDS de KOReader…"
 
 #: ui/batch_download.lua
 msgid "Include the book on the device"
@@ -1408,8 +1408,8 @@ msgstr "Position de progression du flux invalide."
 #: ui/dialogs/stock_import_dialog.lua
 msgid "KOReader's OPDS plugin has %1 catalog that OPDS Plus does not have. Import it?"
 msgid_plural "KOReader's OPDS plugin has %1 catalogs that OPDS Plus does not have. Import them?"
-msgstr[0] "Le plugin OPDS de KOReader a %1 catalogue qui n’est pas dans OPDS Plus. L’importer ?"
-msgstr[1] "Le plugin OPDS de KOReader a %1 catalogues qui ne sont pas dans OPDS Plus. Les importer ?"
+msgstr[0] "Le plugin OPDS de KOReader contient %1 catalogue absent d’OPDS Plus. L’importer ?"
+msgstr[1] "Le plugin OPDS de KOReader contient %1 catalogues absents d’OPDS Plus. Les importer ?"
 
 #: ui/dialogs/stock_import_dialog.lua
 msgid "KOReader's OPDS plugin has no catalogs of its own to import."
@@ -1705,7 +1705,7 @@ msgstr "OPDS Plus ne peut pas déterminer son dossier d’installation et ne peu
 
 #: ui/dialogs/stock_import_dialog.lua
 msgid "OPDS Plus has all the catalogs of KOReader's OPDS plugin."
-msgstr "OPDS Plus a déjà tous les catalogues du plugin OPDS de KOReader."
+msgstr "OPDS Plus contient déjà tous les catalogues du plugin OPDS de KOReader."
 
 #: ui/dialogs/update_dialog.lua
 msgid "OPDS Plus is installed from a development checkout (a link, or a folder with .git in it). Update it with git, or allow updating a development install in Settings → Updates."
