@@ -555,6 +555,7 @@ function OPDSMenuBuilder.buildCatalogEditDialog(browser, item)
 	}
 	-- On by default: used only when the catalog's own page lists no books, only links to other feeds
 	check_button_sync_linked_feeds = CheckButton:new {
+		-- translators: checkbox of a catalog: sync the feeds its page links to, when the page lists no books
 		text = _("Sync linked feeds"),
 		checked = not item or item.sync_linked_feeds ~= false,
 		parent = dialog,
